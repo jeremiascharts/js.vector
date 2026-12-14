@@ -1,36 +1,287 @@
-import {test,expect,type Page} from '@playwright/test';
-import {fixture,png} from '../fixtures';
-import {readFile} from 'node:fs/promises';
-import {unzipSync} from 'fflate';
-async function panel(page:Page){const b=page.getByRole('button',{name:'Open inspector',exact:true});if(await b.isVisible())await b.click();}
-async function closePanel(page:Page){const b=page.getByRole('button',{name:'Close inspector',exact:true});if(await b.isVisible())await b.click();}
-async function imported(page:Page,name:Parameters<typeof fixture>[0]='multicolor'){await page.locator('input[type=file]').setInputFiles({name:name+'.png',mimeType:'image/png',buffer:Buffer.from(png(fixture(name)))});await expect(page.getByText('Image imported. Ready to trace.')).toBeVisible();}
-async function trace(page:Page){await panel(page);await page.getByRole('button',{name:'Trace image',exact:true}).click();await expect(page.getByText('Vectorization complete',{exact:true})).toBeVisible();await closePanel(page);}
-async function downloadAs(page:Page,format:string){await page.getByRole('button',{name:'Export',exact:true}).click();await page.getByLabel('Format',{exact:true}).selectOption(format);const download=page.waitForEvent('download');await page.getByRole('button',{name:'Download',exact:true}).click();const d=await download;const path=await d.path();return {bytes:await readFile(path!),name:d.suggestedFilename()};}
-test.beforeEach(async({page})=>{await page.addInitScript(()=>{localStorage.setItem('jv-lang','en');localStorage.setItem('jv-theme','dark');});await page.goto('./');await expect(page.getByText('Vectorization complete',{exact:true})).toBeVisible();});
-test('real tracing, private import, transparent holes and exports',async({page},testInfo)=>{
- const external:string[]=[];page.on('request',r=>{if(!r.url().startsWith(new URL(page.url()).origin)&&!r.url().startsWith('data:')&&!r.url().startsWith('blob:'))external.push(r.url());});
- await imported(page,'letter');await trace(page);const svg=await downloadAs(page,'svg');expect(svg.bytes.toString()).toContain('<path');expect(svg.bytes.toString()).not.toContain('<image');
- const pixels=await page.evaluate(async(s)=>{const image=new Image();image.src='data:image/svg+xml;base64,'+btoa(s);await image.decode();const c=document.createElement('canvas');c.width=c.height=128;c.getContext('2d')!.drawImage(image,0,0,128,128);return [c.getContext('2d')!.getImageData(64,64,1,1).data[3],c.getContext('2d')!.getImageData(64,28,1,1).data[3]];},svg.bytes.toString());expect(pixels[0]).toBe(0);expect(pixels[1]).toBe(255);
- await panel(page);await page.getByRole('button',{name:'B&W',exact:true}).click();await page.getByLabel('Threshold',{exact:true}).fill('140');await closePanel(page);await trace(page);expect((await downloadAs(page,'svg')).bytes.toString()).toContain('#000000');
- expect(external).toEqual([]);await page.screenshot({path:testInfo.outputPath('vector.png'),fullPage:true});
+import { test, expect, type Page } from "@playwright/test";
+import { fixture, png } from "../fixtures";
+import { readFile } from "node:fs/promises";
+import { unzipSync } from "fflate";
+async function panel(page: Page) {
+  const b = page.getByRole("button", { name: "Open inspector", exact: true });
+  if (await b.isVisible()) await b.click();
+}
+async function closePanel(page: Page) {
+  const b = page.getByRole("button", { name: "Close inspector", exact: true });
+  if (await b.isVisible()) await b.click();
+}
+async function imported(
+  page: Page,
+  name: Parameters<typeof fixture>[0] = "multicolor",
+) {
+  await page.locator("input[type=file]").setInputFiles({
+    name: name + ".png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png(fixture(name))),
+  });
+  await expect(page.getByText("Image imported. Ready to trace.")).toBeVisible();
+}
+async function trace(page: Page) {
+  await panel(page);
+  await page.getByRole("button", { name: "Trace image", exact: true }).click();
+  await expect(
+    page.getByText("Vectorization complete", { exact: true }),
+  ).toBeVisible();
+  await closePanel(page);
+}
+async function downloadAs(page: Page, format: string) {
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await page.getByLabel("Format", { exact: true }).selectOption(format);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  const d = await download;
+  const path = await d.path();
+  return { bytes: await readFile(path!), name: d.suggestedFilename() };
+}
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("jv-lang", "en");
+    localStorage.setItem("jv-theme", "dark");
+  });
+  await page.goto("./");
+  await expect(
+    page.getByText("Vectorization complete", { exact: true }),
+  ).toBeVisible();
 });
-test('color tracing, cut, dimensions, mirror, layers and ZIP',async({page},testInfo)=>{
- await imported(page);await trace(page);await page.getByRole('button',{name:'Cut Studio',exact:true}).click();await panel(page);await expect(page.getByText('Geometry processed',{exact:false})).toBeVisible();await expect(page.getByLabel('Horizontal mirror')).toBeChecked();await page.getByLabel('Width',{exact:true}).fill('80');await page.getByLabel('Weeding box',{exact:true}).check();await page.getByLabel('Common alignment marks',{exact:true}).check();await page.getByLabel('Union shapes of the same color',{exact:true}).check();await expect(page.getByText('Geometry processed',{exact:false})).toBeVisible();await closePanel(page);const svg=await downloadAs(page,'svg');expect(svg.name).toContain('MIRRORED');expect(svg.bytes.toString()).toContain('width="305mm"');expect(svg.bytes.toString()).not.toMatch(/<image|transform=/);const dxf=await downloadAs(page,'dxf');expect(dxf.bytes.toString()).toContain('LWPOLYLINE');const zip=await downloadAs(page,'zip');const files=unzipSync(zip.bytes);expect(Object.keys(files).filter(x=>x.startsWith('layers/')).length).toBeGreaterThanOrEqual(4);await page.screenshot({path:testInfo.outputPath('cut.png'),fullPage:true});
+test("real tracing, private import, transparent holes and exports", async ({
+  page,
+}, testInfo) => {
+  const external: string[] = [];
+  page.on("request", (r) => {
+    if (
+      !r.url().startsWith(new URL(page.url()).origin) &&
+      !r.url().startsWith("data:") &&
+      !r.url().startsWith("blob:")
+    )
+      external.push(r.url());
+  });
+  await imported(page, "letter");
+  await trace(page);
+  const svg = await downloadAs(page, "svg");
+  expect(svg.bytes.toString()).toContain("<path");
+  expect(svg.bytes.toString()).not.toContain("<image");
+  const pixels = await page.evaluate(async (s) => {
+    const image = new Image();
+    image.src = "data:image/svg+xml;base64," + btoa(s);
+    await image.decode();
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    c.getContext("2d")!.drawImage(image, 0, 0, 128, 128);
+    return [
+      c.getContext("2d")!.getImageData(64, 64, 1, 1).data[3],
+      c.getContext("2d")!.getImageData(64, 28, 1, 1).data[3],
+    ];
+  }, svg.bytes.toString());
+  expect(pixels[0]).toBe(0);
+  expect(pixels[1]).toBe(255);
+  await panel(page);
+  await page.getByRole("button", { name: "B&W", exact: true }).click();
+  await page.getByLabel("Threshold", { exact: true }).fill("140");
+  await closePanel(page);
+  await trace(page);
+  expect((await downloadAs(page, "svg")).bytes.toString()).toContain("#000000");
+  expect(external).toEqual([]);
+  await page.screenshot({
+    path: testInfo.outputPath("vector.png"),
+    fullPage: true,
+  });
 });
-test('ImageTracer alternative, palette and comparison controls',async({page})=>{
- await imported(page);await panel(page);await page.getByLabel('Engine',{exact:true}).selectOption('imagetracer');await closePanel(page);await trace(page);const svg=await downloadAs(page,'svg');expect(svg.bytes.toString().match(/<path/g)!.length).toBeGreaterThan(1);await page.getByRole('button',{name:'Slider',exact:true}).click();await page.getByRole('slider',{name:'Comparison divider'}).fill('30');await expect(page.locator('.compare-line')).toHaveCSS('left',/px$/);await page.getByRole('button',{name:'Compare',exact:true}).click();await expect(page.locator('.artboard')).toHaveCount(2);
+test("color tracing, cut, dimensions, mirror, layers and ZIP", async ({
+  page,
+}, testInfo) => {
+  await imported(page);
+  await trace(page);
+  await page.getByRole("button", { name: "Cut Studio", exact: true }).click();
+  await panel(page);
+  await expect(
+    page.getByText("Geometry processed", { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Horizontal mirror")).toBeChecked();
+  await page.getByLabel("Width", { exact: true }).fill("80");
+  await page.getByLabel("Weeding box", { exact: true }).check();
+  await page.getByLabel("Common alignment marks", { exact: true }).check();
+  await page
+    .getByLabel("Union shapes of the same color", { exact: true })
+    .check();
+  await expect(
+    page.getByText("Geometry processed", { exact: false }),
+  ).toBeVisible();
+  await closePanel(page);
+  const svg = await downloadAs(page, "svg");
+  expect(svg.name).toContain("MIRRORED");
+  expect(svg.bytes.toString()).toContain('width="305mm"');
+  expect(svg.bytes.toString()).not.toMatch(/<image|transform=/);
+  const dxf = await downloadAs(page, "dxf");
+  expect(dxf.bytes.toString()).toContain("LWPOLYLINE");
+  const zip = await downloadAs(page, "zip");
+  const files = unzipSync(zip.bytes);
+  expect(
+    Object.keys(files).filter((x) => x.startsWith("layers/")).length,
+  ).toBeGreaterThanOrEqual(4);
+  await page.screenshot({
+    path: testInfo.outputPath("cut.png"),
+    fullPage: true,
+  });
 });
-test('print silhouette and raster DTF exports',async({page})=>{
- await page.getByRole('button',{name:'Print & Cut',exact:true}).click();await expect(page.getByText('Outer silhouette generated',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Export',exact:true})).toBeEnabled();await panel(page);await page.getByLabel('DPI',{exact:true}).fill('72');await closePanel(page);const contour=await downloadAs(page,'svg');expect(contour.bytes.toString()).not.toContain('<image');const print=await downloadAs(page,'png');expect(print.bytes.slice(1,4).toString()).toBe('PNG');const pdf=await downloadAs(page,'pdf');expect(pdf.bytes.slice(0,4).toString()).toBe('%PDF');await page.getByRole('button',{name:'DTF / Sublimation',exact:true}).click();await expect(page.getByRole('button',{name:'Export',exact:true})).toBeEnabled();const dtf=await downloadAs(page,'png');expect(dtf.bytes.length).toBeGreaterThan(2000);
+test("ImageTracer alternative, palette and comparison controls", async ({
+  page,
+}) => {
+  await imported(page);
+  await panel(page);
+  await page.getByLabel("Engine", { exact: true }).selectOption("imagetracer");
+  await closePanel(page);
+  await trace(page);
+  const svg = await downloadAs(page, "svg");
+  expect(svg.bytes.toString().match(/<path/g)!.length).toBeGreaterThan(1);
+  await page.getByRole("button", { name: "Slider", exact: true }).click();
+  await page.getByRole("slider", { name: "Comparison divider" }).fill("30");
+  await expect(page.locator(".compare-line")).toHaveCSS("left", /px$/);
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(page.locator(".artboard")).toHaveCount(2);
 });
-test('malicious SVG rejected without script or external requests',async({page})=>{
- await page.locator('input[type=file]').setInputFiles({name:'attack.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script><image href="https://attacker.invalid/collect"/></svg>')});await expect(page.getByText(/Unsupported format/)).toBeVisible();await expect(page.getByRole('button',{name:'Export',exact:true})).toBeEnabled();
+test("print silhouette and raster DTF exports", async ({ page }) => {
+  await page.getByRole("button", { name: "Print & Cut", exact: true }).click();
+  await expect(
+    page.getByText("Outer silhouette generated", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Export", exact: true }),
+  ).toBeEnabled();
+  await panel(page);
+  await page.getByLabel("DPI", { exact: true }).fill("72");
+  await closePanel(page);
+  const contour = await downloadAs(page, "svg");
+  expect(contour.bytes.toString()).not.toContain("<image");
+  const print = await downloadAs(page, "png");
+  expect(print.bytes.slice(1, 4).toString()).toBe("PNG");
+  const pdf = await downloadAs(page, "pdf");
+  expect(pdf.bytes.slice(0, 4).toString()).toBe("%PDF");
+  await page
+    .getByRole("button", { name: "DTF / Sublimation", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Export", exact: true }),
+  ).toBeEnabled();
+  const dtf = await downloadAs(page, "png");
+  expect(dtf.bytes.length).toBeGreaterThan(2000);
 });
-test('responsive layout, language, theme and actual screenshots',async({page},testInfo)=>{
- const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth);expect(overflow).toBe(false);await page.screenshot({path:`docs/screenshots/${testInfo.project.name}-vector.png`,fullPage:true});await page.getByRole('button',{name:'Toggle theme'}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','light');await page.getByRole('button',{name:'Language / Idioma'}).click();await expect(page.getByRole('button',{name:'Exportar',exact:true})).toBeVisible();await page.screenshot({path:testInfo.outputPath('light-es.png'),fullPage:true});if(testInfo.project.name.includes('mobile')){await page.setViewportSize({width:844,height:390});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);await page.screenshot({path:testInfo.outputPath('landscape.png'),fullPage:true});}
+test("malicious SVG rejected without script or external requests", async ({
+  page,
+}) => {
+  await page.locator("input[type=file]").setInputFiles({
+    name: "attack.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script><image href="https://attacker.invalid/collect"/></svg>',
+    ),
+  });
+  await expect(page.getByText(/Unsupported format/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Export", exact: true }),
+  ).toBeEnabled();
 });
-test('offline reload retains local tracing and exports',async({page,context,browserName})=>{
- test.skip(browserName==='webkit','WebKit automation service worker support differs; tested in Chromium and Firefox.');
- await page.evaluate(async()=>{await navigator.serviceWorker.ready;});await page.reload();await expect(page.getByText('Vectorization complete',{exact:true})).toBeVisible();await context.setOffline(true);await page.reload();await expect(page.getByText('Vectorization complete',{exact:true})).toBeVisible();await imported(page,'asymmetric');await trace(page);expect((await downloadAs(page,'svg')).bytes.toString()).toContain('<path');await context.setOffline(false);
+test("responsive layout, language, theme and actual screenshots", async ({
+  page,
+}, testInfo) => {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(overflow).toBe(false);
+  await page.screenshot({
+    path: `docs/screenshots/${testInfo.project.name}-vector.png`,
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Toggle theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Language / Idioma" }).click();
+  await expect(
+    page.getByRole("button", { name: "Exportar", exact: true }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("light-es.png"),
+    fullPage: true,
+  });
+  if (testInfo.project.name.includes("mobile")) {
+    await page.setViewportSize({ width: 844, height: 390 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: testInfo.outputPath("landscape.png"),
+      fullPage: true,
+    });
+  }
+});
+test("offline reload retains local tracing and exports", async ({
+  page,
+  context,
+}) => {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await expect(
+    page.getByText("Vectorization complete", { exact: true }),
+  ).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(
+    page.getByText("Vectorization complete", { exact: true }),
+  ).toBeVisible();
+  await imported(page, "asymmetric");
+  await trace(page);
+  expect((await downloadAs(page, "svg")).bytes.toString()).toContain("<path");
+  await context.setOffline(false);
+});
+test("multiple DTF images occupy distinct cells in the exported PNG", async ({
+  page,
+}) => {
+  await imported(page, "rectangle");
+  await page
+    .getByRole("button", { name: "DTF / Sublimation", exact: true })
+    .click();
+  await panel(page);
+  await page.getByLabel("Width", { exact: true }).fill("65");
+  await page.getByLabel("DPI", { exact: true }).fill("72");
+  await page
+    .getByLabel("Additional files")
+    .setInputFiles({
+      name: "star.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(png(fixture("star"))),
+    });
+  await expect(page.locator("[data-testid=artwork] image")).toHaveCount(2);
+  await closePanel(page);
+  const { bytes } = await downloadAs(page, "png");
+  const sample = await page.evaluate(async (data) => {
+    const img = new Image();
+    img.src = "data:image/png;base64," + data;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    return [42.5, 115.5].map((x) =>
+      Array.from(
+        ctx.getImageData(
+          Math.round((x * 72) / 25.4),
+          Math.round((42.5 * 72) / 25.4),
+          1,
+          1,
+        ).data,
+      ),
+    );
+  }, bytes.toString("base64"));
+  expect(sample).toEqual([
+    [15, 80, 60, 255],
+    [222, 166, 50, 255],
+  ]);
 });

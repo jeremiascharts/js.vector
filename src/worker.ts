@@ -1,8 +1,36 @@
-import {vectorize} from './engine';
-import {prepareCut} from './geometry';
-self.onmessage=async({data})=>{const {id,kind}=data;try{
- if(kind==='cut'){self.postMessage({id,result:prepareCut(data.doc,data.settings,data.silhouette)});return;}
- const image={width:data.width,height:data.height,data:new Uint8ClampedArray(data.pixels)} as ImageData;
- if(kind==='silhouette')for(let i=0;i<image.data.length;i+=4){image.data[i]=image.data[i+1]=image.data[i+2]=image.data[i+3]>=128?0:255;image.data[i+3]=255;}
- const result=await vectorize(image,data.settings,stage=>self.postMessage({id,stage}));self.postMessage({id,result});
- }catch(error){self.postMessage({id,error:error instanceof Error?error.message:String(error)});}};
+import { vectorize } from "./engine";
+import { prepareCut } from "./geometry";
+self.onmessage = async ({ data }) => {
+  const { id, kind } = data;
+  try {
+    if (kind === "cut") {
+      self.postMessage({
+        id,
+        result: prepareCut(data.doc, data.settings, data.silhouette),
+      });
+      return;
+    }
+    const image = {
+      width: data.width,
+      height: data.height,
+      data: new Uint8ClampedArray(data.pixels),
+    } as ImageData;
+    if (kind === "silhouette")
+      for (let i = 0; i < image.data.length; i += 4) {
+        image.data[i] =
+          image.data[i + 1] =
+          image.data[i + 2] =
+            image.data[i + 3] >= 128 ? 0 : 255;
+        image.data[i + 3] = 255;
+      }
+    const result = await vectorize(image, data.settings, (stage) =>
+      self.postMessage({ id, stage }),
+    );
+    self.postMessage({ id, result });
+  } catch (error) {
+    self.postMessage({
+      id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
