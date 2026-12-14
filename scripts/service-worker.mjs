@@ -20,7 +20,7 @@ await writeFile(
   `const CACHE=${JSON.stringify(version)};const FILES=${JSON.stringify(urls)};
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('js-vector-')&&k!==CACHE).map(k=>caches.delete(k)))));});
-self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin||!u.pathname.startsWith(new URL(self.registration.scope).pathname))return;e.respondWith(caches.open(CACHE).then(async c=>{const cached=await c.match(e.request,{ignoreVary:true});if(cached)return cached;try{return await fetch(e.request);}catch(err){if(e.request.mode==='navigate')return (await c.match('./index.html'));throw err;}}));});
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin||!u.pathname.startsWith(new URL(self.registration.scope).pathname))return;e.respondWith((async()=>{const cached=await caches.match(e.request,{cacheName:CACHE,ignoreVary:true});if(cached)return cached;try{return await fetch(e.request);}catch(err){if(e.request.mode==='navigate')return (await caches.match('./index.html',{cacheName:CACHE}));throw err;}})());});
 `,
 );
 console.log("Offline cache:", version, urls.length, "assets");
