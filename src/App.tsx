@@ -64,7 +64,13 @@ import {
 } from "./export";
 import "./style.css";
 type Module = "vector" | "cut" | "print" | "dtf";
-type Source = { url: string; width: number; height: number; name: string };
+type Source = {
+  mirrored?: boolean;
+  url: string;
+  width: number;
+  height: number;
+  name: string;
+};
 type TraceResult = { doc: VectorDoc; ms: number; engine: string };
 function Field({
   label,
@@ -223,6 +229,8 @@ export default function App() {
   const [mockup, setMockup] = useState(false);
   const [whiteBorder, setWhiteBorder] = useState(true);
   const [format, setFormat] = useState("svg");
+  const mirroredOutput =
+    Boolean(source?.mirrored) !== (module !== "vector" && cut.mirror);
   const [exportScope, setExportScope] = useState("all");
   const [exportOpen, setExportOpen] = useState(false);
   const [help, setHelp] = useState(false);
@@ -353,18 +361,30 @@ export default function App() {
   async function load(file: File) {
     try {
       setError("");
-      const next = await importRaster(file);
+      const vector =
+        file.type === "image/svg+xml" || /\.svg$/i.test(file.name)
+          ? await (await import("./svg-import")).importVector(file)
+          : null;
+      const next = vector?.source ?? (await importRaster(file));
       clearExtras();
       setLeft(false);
       setRight(false);
-      setView("original");
+      setView(vector ? "result" : "original");
+      setReduced(false);
+      setColorEdits({});
+      setSolo(null);
+      setHidden([]);
       setOutline(false);
       setExportScope("all");
       setElapsed(null);
       setNodes(false);
       setMockup(false);
       savedLayouts.current = {};
-      setCut({ ...defaultCut, mirror: material === "htv" });
+      setCut({
+        ...defaultCut,
+        width: vector?.physicalWidth ?? defaultCut.width,
+        mirror: material === "htv" && !vector?.source.mirrored,
+      });
       traceJob.current?.cancel();
       generation.current++;
       if (sourceRef.current?.url.startsWith("blob:"))
@@ -372,19 +392,24 @@ export default function App() {
       sourceRef.current = next;
       setSource(next);
       setPrintUrl(next.url);
-      setDoc(null);
+      setDoc(vector?.doc ?? null);
       setSilhouette(null);
       setCutResult(null);
-      setDirty(true);
+      setDirty(!vector);
       setZoom(1);
       setPan({ x: 0, y: 0 });
       setModule("vector");
       setTraceBusy(false);
       setNotice(
-        t(
-          "Imagen importada. Lista para vectorizar.",
-          "Image imported. Ready to trace.",
-        ),
+        vector
+          ? t(
+              "SVG importado como geometría vectorial.",
+              "SVG imported as vector geometry.",
+            )
+          : t(
+              "Imagen importada. Lista para vectorizar.",
+              "Image imported. Ready to trace.",
+            ),
       );
     } catch (e) {
       setError(msg((e as Error).message));
@@ -574,7 +599,7 @@ export default function App() {
     const initial = {
       ...defaultCut,
       width: cut.width,
-      mirror: next === "cut" && material === "htv",
+      mirror: next === "cut" && material === "htv" && !source?.mirrored,
     };
     if (next === "print" || next === "dtf")
       Object.assign(initial, {
@@ -758,12 +783,13 @@ export default function App() {
       const basename =
         (source.name
           .replace(/\.[^.]+$/, "")
+          .replace(/-MIRRORED(?=-|$)/g, "")
           .replace(/[^\p{L}\p{N} _-]/gu, "")
           .slice(0, 70) || "design") +
         (module === "vector" ? "-vector" : hasRaster ? "-print" : "-cut") +
-        (module !== "vector" && cut.mirror ? "-MIRRORED" : "") +
+        (mirroredOutput ? "-MIRRORED" : "") +
         (exportScope !== "all" ? "-" + exportScope.slice(1) : "");
-      const mirror = module !== "vector" && cut.mirror;
+      const mirror = mirroredOutput;
       let data: string | Uint8Array;
       let mime: string;
       if (format === "svg") {
@@ -983,7 +1009,7 @@ export default function App() {
             <input
               ref={fileRef}
               type="file"
-              accept="image/png,image/jpeg,image/webp,image/bmp,.bmp"
+              accept="image/png,image/jpeg,image/webp,image/bmp,.bmp,image/svg+xml,.svg"
               hidden
               onChange={(e) => {
                 if (e.target.files?.[0]) void load(e.target.files[0]);
@@ -1000,8 +1026,8 @@ export default function App() {
             </button>
             <p>
               {t(
-                "Arrastra un archivo o pega una imagen",
-                "Drop a file or paste an image",
+                "PNG, JPG, WebP, BMP y SVG simple",
+                "PNG, JPG, WebP, BMP and simple SVG",
               )}
             </p>
             <div className="file-preview">
@@ -1363,7 +1389,7 @@ export default function App() {
                         ? view === "original"
                           ? t("Original", "Original")
                           : t("Vector", "Vector")
-                        : cut.mirror
+                        : mirroredOutput
                           ? t("ESPEJADO", "MIRRORED")
                           : t("VISTA FRONTAL", "FRONT VIEW")}
                     </span>
@@ -1551,7 +1577,10 @@ export default function App() {
                 } else
                   setCut({
                     ...defaultCut,
-                    mirror: module === "cut" && material === "htv",
+                    mirror:
+                      module === "cut" &&
+                      material === "htv" &&
+                      !source?.mirrored,
                   });
               }}
             >
@@ -1793,7 +1822,10 @@ export default function App() {
                         value={material}
                         onChange={(e) => {
                           setMaterial(e.target.value);
-                          updateCut({ mirror: e.target.value === "htv" });
+                          updateCut({
+                            mirror:
+                              e.target.value === "htv" && !source?.mirrored,
+                          });
                         }}
                       >
                         <option value="htv">
@@ -1860,7 +1892,15 @@ export default function App() {
                   value={cut.mirror}
                   onChange={(v) => updateCut({ mirror: v })}
                 />
-                {cut.mirror && (
+                {source?.mirrored && (
+                  <p className="callout">
+                    {t(
+                      "El SVG de origen ya venía espejado. Activar el espejo invierte esa orientación.",
+                      "The source SVG was already mirrored. Turning on mirror reverses that orientation.",
+                    )}
+                  </p>
+                )}
+                {mirroredOutput && (
                   <p className="callout">
                     {t(
                       "Archivo ya espejado. Desactiva el espejo en el software de corte.",
@@ -2456,7 +2496,7 @@ export default function App() {
                 mm
               </strong>
             </div>
-            {module !== "vector" && cut.mirror && (
+            {mirroredOutput && (
               <p className="callout">
                 {t(
                   "YA ESPEJADO. No volver a espejar al importar.",

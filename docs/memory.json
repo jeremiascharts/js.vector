@@ -2,17 +2,17 @@
   "scope": "Chromium main-thread retained JS heap; excludes native/WASM peak memory",
   "iterations": 12,
   "baseline": {
-    "usedSize": 3738104,
+    "usedSize": 3736340,
     "totalSize": 4276224,
-    "embedderHeapUsedSize": 1667032,
-    "backingStorageSize": 880100
+    "embedderHeapUsedSize": 1667616,
+    "backingStorageSize": 881619
   },
   "after": {
-    "usedSize": 4550616,
+    "usedSize": 4585584,
     "totalSize": 5013504,
-    "embedderHeapUsedSize": 1699432,
-    "backingStorageSize": 880332
+    "embedderHeapUsedSize": 1885072,
+    "backingStorageSize": 881851
   },
-  "growthBytes": 812512,
+  "growthBytes": 849244,
   "activeWorkers": 0
 }

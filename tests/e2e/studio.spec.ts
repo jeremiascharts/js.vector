@@ -193,7 +193,9 @@ test("responsive layout, language, theme and actual screenshots", async ({
   );
   expect(overflow).toBe(false);
   await page.screenshot({
-    path: `docs/screenshots/${testInfo.project.name}-vector.png`,
+    path: process.env.JV_URL
+      ? testInfo.outputPath("vector.png")
+      : `docs/screenshots/${testInfo.project.name}-vector.png`,
     fullPage: true,
   });
   await page.getByRole("button", { name: "Toggle theme" }).click();
@@ -250,13 +252,11 @@ test("multiple DTF images occupy distinct cells in the exported PNG", async ({
   await panel(page);
   await page.getByLabel("Width", { exact: true }).fill("65");
   await page.getByLabel("DPI", { exact: true }).fill("72");
-  await page
-    .getByLabel("Additional files")
-    .setInputFiles({
-      name: "star.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(png(fixture("star"))),
-    });
+  await page.getByLabel("Additional files").setInputFiles({
+    name: "star.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png(fixture("star"))),
+  });
   await expect(page.locator("[data-testid=artwork] image")).toHaveCount(2);
   await closePanel(page);
   const { bytes } = await downloadAs(page, "png");
@@ -284,4 +284,54 @@ test("multiple DTF images occupy distinct cells in the exported PNG", async ({
     [15, 80, 60, 255],
     [222, 166, 50, 255],
   ]);
+});
+test("safe SVG reopens as native geometry at physical scale, while active content is refused", async ({
+  page,
+}) => {
+  const input = page.locator("input[type=file]");
+  const load = (s: string) =>
+    input.setInputFiles({
+      name: "shape.svg",
+      mimeType: "image/svg+xml",
+      buffer: Buffer.from(s),
+    });
+  const root =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="7cm" height="35mm" viewBox="10 10 140 70">';
+  await load(
+    root +
+      '<g fill="#369"><circle cx="40" cy="40" r="20"/><rect x="80" y="20" width="30" height="30"/></g></svg>',
+  );
+  await expect(page.getByText(/SVG imported/)).toBeVisible();
+  const svg = (await downloadAs(page, "svg")).bytes.toString();
+  expect(svg).toContain('width="70mm" height="35mm"');
+  expect(svg).toContain("#336699");
+  expect(svg).not.toMatch(/<image|transform=|href=|<script/);
+  await load(svg);
+  await expect(page.getByText(/SVG imported/)).toBeVisible();
+  await load(
+    svg.replace(
+      "<title>js.vector</title>",
+      "<title>js.vector — MIRRORED / ESPEJADO</title>",
+    ),
+  );
+  await expect(page.getByText(/SVG imported/)).toBeVisible();
+  await page.getByRole("button", { name: "Cut Studio", exact: true }).click();
+  await panel(page);
+  await expect(page.getByText(/source SVG was already mirrored/)).toBeVisible();
+  await expect(page.getByLabel("Horizontal mirror")).not.toBeChecked();
+  await closePanel(page);
+  await page
+    .getByRole("button", { name: "Vector Studio", exact: true })
+    .click();
+  for (const bad of [
+    "<script>alert(1)</script>",
+    '<image href="https://example.invalid/"/>',
+    '<g onload="alert(1)"/>',
+    "<foreignObject/>",
+    '<path fill="url(#remote)" d="M0 0L1 1Z"/>',
+  ]) {
+    await load(root + bad + "</svg>");
+    await expect(page.getByText(/Unsupported format/)).toBeVisible();
+    await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+  }
 });

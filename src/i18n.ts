@@ -23,8 +23,8 @@ export const messages: Record<string, [string, string]> = {
     "No visible geometry. Adjust threshold, layers or size.",
   ],
   format: [
-    "Formato no compatible. Importa PNG, JPEG, WebP o BMP. Por seguridad, esta versión no importa SVG.",
-    "Unsupported format. Import PNG, JPEG, WebP or BMP. This version does not import SVG for security.",
+    "Formato no compatible. Usa PNG, JPEG, WebP, BMP o SVG simple con formas cerradas, rellenos sólidos y sin contenido externo.",
+    "Unsupported format. Use PNG, JPEG, WebP, BMP or simple SVG with closed shapes, solid fills and no external content.",
   ],
   fileBudget: [
     "El archivo supera 64 MB. Reduce su tamaño antes de importarlo.",

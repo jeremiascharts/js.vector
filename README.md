@@ -9,7 +9,7 @@ A free, private raster-to-vector and fabrication preparation app. English / espa
 
 ## Use / Uso
 
-1. Import PNG, JPEG, WebP or browser-compatible BMP, drop a file, or paste an image.
+1. Import PNG, JPEG, WebP or browser-compatible BMP, drop a file, or paste an image. You can also open simple SVG files and proceed directly to step 3.
 2. Choose a preset, adjust colors, threshold, detail, background and curves; click **Trace image / Vectorizar**.
 3. Compare the original and result. Edit, merge, hide or isolate color layers.
 4. Open **Cut Studio**. Set physical width and material. HTV initially mirrors the design; disable mirroring in the cutter software if the exported filename says `MIRRORED`.
@@ -45,7 +45,8 @@ The release uses TypeScript, React, Vite, a single-threaded VTracer WASM binary 
 
 This is an initial functional release, not a complete replacement for a manual vector editor or RIP. Mathematical checks do not certify physical cut quality. Test dimensions, material, weeding and registration in the actual cutter software and on scrap material before production.
 
-- Imports **raster only**. SVG input is deliberately rejected rather than accepting executable SVG content.
+- Simple SVG import preserves physical scale for closed paths, sharp rectangles, polygons, circles and ellipses with solid fills. A matching viewBox and page aspect ratio are required. Scripts, styles, transforms, external content, strokes (except the js.vector weeding box), gradients and even-odd fills are rejected. For print or retracing, SVG uses a regenerated preview of up to 1600 px per side. Vector export retains the original geometry.
+- When reopening a mirrored js.vector SVG, its title marker prevents an automatic second HTV flip. This cannot detect mirrored artwork in arbitrary files. A previously exported cut sheet includes the margins and marks as geometry. Check the sheet size before laying it out again.
 - Trace budgets: 4–16 MP depending on device information; maximum 4096 px per side. Quick preview uses at most 800 px. Large original imports up to 32 MP / 64 MiB can still be previewed or prepared for raster printing within export limits.
 - Alpha is binary for tracing (50% cutoff); the original raster retains partial transparency for print.
 - Node view displays at most 2,000 real path anchors. Diagnostics flag unverified self-intersections for contours beyond 1,500 flattened vertices; no claim of complete verification is made for those contours.

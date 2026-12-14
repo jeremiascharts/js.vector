@@ -8,4 +8,5 @@
 - Added real SVG, DXF R14, vector PDF, print PDF, transparent PNG with DPI metadata and aligned layer ZIP exports.
 - Added cancellation, resource budgets, offline atomic release caches, file validation, restricted internal SVG generation and local license notices.
 - Added reproducible synthetic fixtures, geometry/export tests, cross-browser/mobile integration tests, measured engine comparison and deployment workflow.
-- Physical cutter validation, proprietary registration, arbitrary multi-design nesting, SVG input and manual node editing remain outside this release.
+- Added restricted SVG import, physical scaling, detection of mirrored js.vector exports and an offline upgrade test.
+- Physical cutter validation, proprietary registration, arbitrary multi-design nesting, unrestricted SVG import and manual node editing remain outside this release.

@@ -10,6 +10,7 @@
 - `src/geometry.ts`: adaptive subdivision of C/Q curves, integer Clipper operations at 10,000 units/mm, winding-aware holes, normalization, configurable cleanup, offsets, physical transforms, copy layout and diagnostics. Curves are retained where operations permit. Cross-layer subtraction is opt-in, so intentional stacking is not silently removed.
 - `src/export.ts`: SVG generation, R14 LWPOLYLINE DXF with Y inversion and mm header, dynamically loaded PDF/ZIP, Canvas antialiasing and PNG pHYs DPI metadata. SVGs are constructed from validated internal geometry and colors, not inserted from user SVG strings.
 - `src/App.tsx`: editor, four modules, source/result state, palettes, responsive panels, English/Spanish labels, keyboard shortcuts, focus-confined export/help dialogs. Geometry settings debounce for 200 ms; optional automatic retracing debounces for 450 ms. Process IDs prevent stale jobs replacing newer imports.
+- `src/svg-import.ts` rebuilds the supported subset of SVG as a VectorDoc, normalizes the viewBox origin and converts physical lengths to mm. Only retracing, Original view and raster printing use the regenerated preview.
 - `src/import.ts`: signature validation, decoded dimension limits, object-URL lifetime, local original demo raster. Pasting is event-based and only possible when the browser exposes image clipboard data.
 
 ## Print preparation
