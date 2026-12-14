@@ -1,0 +1,493 @@
+{
+  "date": "2026-12-14",
+  "browser": "chromium",
+  "platform": "darwin",
+  "arch": "arm64",
+  "results": [
+    {
+      "engine": "vtracer",
+      "fixture": "circle",
+      "resolution": 128,
+      "ms": 11,
+      "nodes": 41,
+      "svgBytes": 2160,
+      "iou": 0.9933371406815154,
+      "rgbMAE": 0.011498658489842852,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "rectangle",
+      "resolution": 128,
+      "ms": 11,
+      "nodes": 5,
+      "svgBytes": 491,
+      "iou": 1,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "curves",
+      "resolution": 128,
+      "ms": 10,
+      "nodes": 44,
+      "svgBytes": 2304,
+      "iou": 0.9763239875389408,
+      "rgbMAE": 0.040416932567538824,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "star",
+      "resolution": 128,
+      "ms": 12,
+      "nodes": 55,
+      "svgBytes": 2830,
+      "iou": 0.9769747361688519,
+      "rgbMAE": 0.024768139661756682,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "letter",
+      "resolution": 128,
+      "ms": 12,
+      "nodes": 64,
+      "svgBytes": 3232,
+      "iou": 0.9852853449990058,
+      "rgbMAE": 0.02065253952236798,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "logo",
+      "resolution": 128,
+      "ms": 10,
+      "nodes": 7,
+      "svgBytes": 582,
+      "iou": 1,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "multicolor",
+      "resolution": 128,
+      "ms": 12,
+      "nodes": 35,
+      "svgBytes": 1877,
+      "iou": 0.994415870683321,
+      "rgbMAE": 0.00901433426924782,
+      "paths": 2
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "transparency",
+      "resolution": 128,
+      "ms": 12,
+      "nodes": 64,
+      "svgBytes": 3232,
+      "iou": 0.9852853449990058,
+      "rgbMAE": 0.02065253952236798,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "noise",
+      "resolution": 128,
+      "ms": 14,
+      "nodes": 57,
+      "svgBytes": 2980,
+      "iou": 0.8924621405478986,
+      "rgbMAE": 0.011503018748013981,
+      "paths": 6
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "lowres",
+      "resolution": 32,
+      "ms": 7,
+      "nodes": 14,
+      "svgBytes": 843,
+      "iou": 0.9329268292682927,
+      "rgbMAE": 0.0718954248366013,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "overlap",
+      "resolution": 128,
+      "ms": 12,
+      "nodes": 35,
+      "svgBytes": 1877,
+      "iou": 0.994415870683321,
+      "rgbMAE": 0.00901433426924782,
+      "paths": 2
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "tiny",
+      "resolution": 128,
+      "ms": 12,
+      "nodes": 71,
+      "svgBytes": 3554,
+      "iou": 0.9627234689996196,
+      "rgbMAE": 0.03529566706176742,
+      "paths": 2
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "asymmetric",
+      "resolution": 128,
+      "ms": 10,
+      "nodes": 7,
+      "svgBytes": 585,
+      "iou": 1,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "multilayer",
+      "resolution": 128,
+      "ms": 12,
+      "nodes": 49,
+      "svgBytes": 2522,
+      "iou": 0.994415870683321,
+      "rgbMAE": 0.11674301758534063,
+      "paths": 3
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "circle",
+      "resolution": 128,
+      "ms": 9,
+      "nodes": 13,
+      "svgBytes": 632,
+      "iou": 0.9901905300886625,
+      "rgbMAE": 0.007239474185559154,
+      "paths": 1
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "rectangle",
+      "resolution": 128,
+      "ms": 8,
+      "nodes": 5,
+      "svgBytes": 365,
+      "iou": 1,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "curves",
+      "resolution": 128,
+      "ms": 8,
+      "nodes": 16,
+      "svgBytes": 664,
+      "iou": 0.966895690193629,
+      "rgbMAE": 0.05297157622739018,
+      "paths": 1
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "star",
+      "resolution": 128,
+      "ms": 8,
+      "nodes": 32,
+      "svgBytes": 951,
+      "iou": 0.9755089058524173,
+      "rgbMAE": 0.02662754048472992,
+      "paths": 1
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "letter",
+      "resolution": 128,
+      "ms": 9,
+      "nodes": 29,
+      "svgBytes": 838,
+      "iou": 0.9798498617147372,
+      "rgbMAE": 0.018615591397849462,
+      "paths": 1
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "logo",
+      "resolution": 128,
+      "ms": 9,
+      "nodes": 9,
+      "svgBytes": 426,
+      "iou": 1,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "multicolor",
+      "resolution": 128,
+      "ms": 10,
+      "nodes": 20,
+      "svgBytes": 701,
+      "iou": 0.9941383352872216,
+      "rgbMAE": 0.008598663522012578,
+      "paths": 2
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "transparency",
+      "resolution": 128,
+      "ms": 9,
+      "nodes": 29,
+      "svgBytes": 838,
+      "iou": 0.9798498617147372,
+      "rgbMAE": 0.018615591397849462,
+      "paths": 1
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "noise",
+      "resolution": 128,
+      "ms": 11,
+      "nodes": 51,
+      "svgBytes": 1380,
+      "iou": 0.8903761436801084,
+      "rgbMAE": 0.011607992388201713,
+      "paths": 6
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "lowres",
+      "resolution": 32,
+      "ms": 3,
+      "nodes": 18,
+      "svgBytes": 593,
+      "iou": 0.9343283582089552,
+      "rgbMAE": 0.058572949946751864,
+      "paths": 1
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "overlap",
+      "resolution": 128,
+      "ms": 10,
+      "nodes": 20,
+      "svgBytes": 701,
+      "iou": 0.9941383352872216,
+      "rgbMAE": 0.008598663522012578,
+      "paths": 2
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "tiny",
+      "resolution": 128,
+      "ms": 8,
+      "nodes": 29,
+      "svgBytes": 952,
+      "iou": 0.9639194834789214,
+      "rgbMAE": 0.030338849487785657,
+      "paths": 2
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "asymmetric",
+      "resolution": 128,
+      "ms": 9,
+      "nodes": 7,
+      "svgBytes": 397,
+      "iou": 1,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "multilayer",
+      "resolution": 128,
+      "ms": 10,
+      "nodes": 38,
+      "svgBytes": 1154,
+      "iou": 0.9939917936694022,
+      "rgbMAE": 0.14482284141726867,
+      "paths": 3
+    },
+    {
+      "engine": "vtracer-mono",
+      "fixture": "circle",
+      "resolution": 128,
+      "ms": 7,
+      "nodes": 41,
+      "svgBytes": 2160,
+      "iou": 0.9933371406815154,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer-mono",
+      "fixture": "rectangle",
+      "resolution": 128,
+      "ms": 7,
+      "nodes": 5,
+      "svgBytes": 491,
+      "iou": 1,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer-mono",
+      "fixture": "curves",
+      "resolution": 128,
+      "ms": 8,
+      "nodes": 44,
+      "svgBytes": 2304,
+      "iou": 0.9763239875389408,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer-mono",
+      "fixture": "star",
+      "resolution": 128,
+      "expectedEmpty": true
+    },
+    {
+      "engine": "vtracer-mono",
+      "fixture": "letter",
+      "resolution": 128,
+      "ms": 7,
+      "nodes": 64,
+      "svgBytes": 3232,
+      "iou": 0.9852853449990058,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer-mono",
+      "fixture": "logo",
+      "resolution": 128,
+      "ms": 7,
+      "nodes": 7,
+      "svgBytes": 582,
+      "iou": 1,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer-mono",
+      "fixture": "multicolor",
+      "resolution": 128,
+      "ms": 7,
+      "nodes": 30,
+      "svgBytes": 1626,
+      "iou": 0.9897435897435898,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer-mono",
+      "fixture": "transparency",
+      "resolution": 128,
+      "ms": 8,
+      "nodes": 64,
+      "svgBytes": 3232,
+      "iou": 0.9852853449990058,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer-mono",
+      "fixture": "noise",
+      "resolution": 128,
+      "ms": 8,
+      "nodes": 57,
+      "svgBytes": 2980,
+      "iou": 0.8924621405478986,
+      "rgbMAE": 0,
+      "paths": 6
+    },
+    {
+      "engine": "vtracer-mono",
+      "fixture": "lowres",
+      "resolution": 32,
+      "ms": 5,
+      "nodes": 14,
+      "svgBytes": 843,
+      "iou": 0.9329268292682927,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer-mono",
+      "fixture": "overlap",
+      "resolution": 128,
+      "ms": 7,
+      "nodes": 30,
+      "svgBytes": 1626,
+      "iou": 0.9897435897435898,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer-mono",
+      "fixture": "tiny",
+      "resolution": 128,
+      "ms": 7,
+      "nodes": 71,
+      "svgBytes": 3554,
+      "iou": 0.9627234689996196,
+      "rgbMAE": 0,
+      "paths": 2
+    },
+    {
+      "engine": "vtracer-mono",
+      "fixture": "asymmetric",
+      "resolution": 128,
+      "ms": 7,
+      "nodes": 7,
+      "svgBytes": 585,
+      "iou": 1,
+      "rgbMAE": 0,
+      "paths": 1
+    },
+    {
+      "engine": "vtracer-mono",
+      "fixture": "multilayer",
+      "resolution": 128,
+      "ms": 7,
+      "nodes": 37,
+      "svgBytes": 1972,
+      "iou": 0.9868177613320999,
+      "rgbMAE": 0,
+      "paths": 2
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "multilayer-large",
+      "resolution": 800,
+      "ms": 77,
+      "nodes": 369
+    },
+    {
+      "engine": "vtracer",
+      "fixture": "multilayer-large",
+      "resolution": 1600,
+      "ms": 247,
+      "nodes": 691
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "multilayer-large",
+      "resolution": 800,
+      "ms": 74,
+      "nodes": 94
+    },
+    {
+      "engine": "imagetracer",
+      "fixture": "multilayer-large",
+      "resolution": 1600,
+      "ms": 215,
+      "nodes": 146
+    }
+  ]
+}
