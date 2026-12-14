@@ -63,8 +63,32 @@ try {
   await page.close();
   const next = await context.newPage();
   await next.goto(url);
-  await next.waitForFunction(async () => (await caches.keys()).length === 2);
-  const after = await next.evaluate(() => caches.keys());
+  // Navigation can commit before the new worker finishes its activate handler.
+  // Inspect activation and cache names in one snapshot, including on slow runners.
+  const previous = keys.find((k) => k.startsWith("js-vector-"));
+  assert(previous);
+  let after = [];
+  for (let i = 0; i < 200; i++) {
+    const state = await next.evaluate(async () => {
+      const reg = await navigator.serviceWorker.ready;
+      return {
+        active: reg.active?.state,
+        waiting: !!reg.waiting,
+        names: await caches.keys(),
+      };
+    });
+    after = state.names;
+    if (
+      state.active === "activated" &&
+      !state.waiting &&
+      after.length === 2 &&
+      !after.includes(previous)
+    )
+      break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  console.log({ keys, pending, after });
+  assert.equal(after.length, 2);
   assert(after.includes("other-application"));
   assert(after.some((k) => k.startsWith("js-vector-updated-")));
   assert(!after.includes(keys.find((k) => k.startsWith("js-vector-"))));
