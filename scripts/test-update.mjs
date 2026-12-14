@@ -1,4 +1,4 @@
-/* global navigator, caches */
+/* global navigator, caches, window */
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
@@ -6,6 +6,11 @@ import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 let release = 1;
 const server = http.createServer(async (req, res) => {
+  if (req.url === "/observer") {
+    res.writeHead(200, { "Content-Type": "text/html" });
+    res.end("<title>Cache observer</title>");
+    return;
+  }
   const file =
     new URL(req.url, "http://localhost").pathname.replace(
       /^\/js.vector\//,
@@ -60,38 +65,28 @@ try {
   );
   const pending = await page.evaluate(() => caches.keys());
   assert.equal(pending.length, 3);
-  await page.close();
-  const next = await context.newPage();
-  await next.goto(url);
-  // Navigation can commit before the new worker finishes its activate handler.
-  // Inspect activation and cache names in one snapshot, including on slow runners.
-  const previous = keys.find((k) => k.startsWith("js-vector-"));
-  assert(previous);
-  let after = [];
-  for (let i = 0; i < 200; i++) {
-    const state = await next.evaluate(async () => {
-      const reg = await navigator.serviceWorker.ready;
-      return {
-        active: reg.active?.state,
-        waiting: !!reg.waiting,
-        names: await caches.keys(),
-      };
+  // Reopening a controlled page immediately can keep the old worker alive.
+  // Observe the waiting worker from a same-origin page outside its scope.
+  const observer = await context.newPage();
+  await observer.goto(new URL("/observer", url).href);
+  await observer.evaluate(async (scope) => {
+    const reg = await navigator.serviceWorker.getRegistration(scope);
+    if (!reg?.waiting) throw new Error("Expected an installed update");
+    const worker = reg.waiting;
+    worker.addEventListener("statechange", () => {
+      if (worker.state === "activated") window.activated = true;
     });
-    after = state.names;
-    if (
-      state.active === "activated" &&
-      !state.waiting &&
-      after.length === 2 &&
-      !after.includes(previous)
-    )
-      break;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
+  }, url);
+  await page.close();
+  await observer.waitForFunction(() => window.activated === true);
+  const after = await observer.evaluate(() => caches.keys());
   console.log({ keys, pending, after });
   assert.equal(after.length, 2);
   assert(after.includes("other-application"));
   assert(after.some((k) => k.startsWith("js-vector-updated-")));
   assert(!after.includes(keys.find((k) => k.startsWith("js-vector-"))));
+  const next = await context.newPage();
+  await next.goto(url);
   await context.setOffline(true);
   await next.reload();
   await next.waitForSelector("[data-testid=artwork] path");
