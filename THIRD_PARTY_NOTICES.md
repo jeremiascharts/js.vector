@@ -28,3 +28,5 @@ The WASM file is versioned alongside its generated JS wrapper and verified byte-
 **Potrace/GPL code is not included in js.vector.** VTracer binary mode provides the measured monochrome implementation, avoiding this distribution complication while retaining an MIT application. Clipper2 was evaluated under Boost; the established JS port of Clipper 6.4.2 provides the required operations without another WASM build or cross-origin requirement. The app does not claim to ship Clipper2.
 
 License review is tied to the locked dependencies and the named upstream commit. Updating dependencies requires regenerating the inventory and reviewing changed license text and transitive dependencies.
+
+The single-ink profile uses fit-curve 0.2.0 (MIT, Volker Poplawski). Its license ships in THIRD_PARTY_NOTICES.txt.

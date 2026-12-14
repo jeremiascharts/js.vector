@@ -52,6 +52,12 @@ export async function vectorize(
 ) {
   const start = performance.now();
   stage("prepare");
+  if (s.engine === "ink" && s.mode === "mono") {
+    stage("trace");
+    const { ink } = await import("./ink");
+    const doc = ink(image, s);
+    return { doc, ms: Math.round(performance.now() - start), engine: "Ink" };
+  }
   preprocess(image, s);
   for (let i = 3; i < image.data.length; i += 4) {
     const visible = image.data[i] >= 128;

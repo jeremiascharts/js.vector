@@ -61,3 +61,9 @@ See [ENGINE_COMPARISON](ENGINE_COMPARISON.md), [CUT_COMPATIBILITY](CUT_COMPATIBI
 ## Español
 
 Aplicación gratuita para vectorización real y preparación de archivos de corte. Las imágenes nunca se suben a un servidor. Las capas mantienen dimensiones y origen comunes. El modo HTV activa espejo inicialmente; el archivo exportado lo indica para evitar un segundo espejo. SVG requiere una edición compatible de Silhouette Studio; Basic utiliza DXF. Consulta las limitaciones anteriores y realiza una prueba física antes de producción.
+
+### Logotipos de una tinta / Single-ink logos
+
+Para un logotipo oscuro con fondo claro o transparente, selecciona **Logotipo · una tinta** y pulsa **Vectorizar**. El blanco queda transparente. Empieza con umbral 128 y tolerancia 0,75 px. Aumenta el umbral para engrosar el negro o bájalo para abrir huecos. Una tolerancia menor conserva detalles y una mayor simplifica las curvas. Para conservar blanco como tinta o varios colores, usa el perfil Logotipo en color.
+
+**Logo · single ink** interpolates luminance crossings before thresholding, smooths each boundary separately and fits cubic curves. White is transparent. Use color mode for white ink or multiple colors. The dedicated worker limits extraction to 500,000 boundary segments.

@@ -6,7 +6,7 @@ export type Shape = {
 };
 export type VectorDoc = { width: number; height: number; paths: Shape[] };
 export type TraceSettings = {
-  engine: "auto" | "vtracer" | "imagetracer";
+  engine: "ink" | "auto" | "vtracer" | "imagetracer";
   mode: "color" | "mono" | "gray";
   colors: number;
   threshold: number;
@@ -87,6 +87,7 @@ export const defaultCut: CutSettings = {
 };
 export const profiles: Record<string, Partial<TraceSettings>> = {
   auto: { colors: 8, mode: "color" },
+  ink: { engine: "ink", mode: "mono", smooth: 1, detail: 0.75, speckle: 3 },
   logo: { colors: 6, speckle: 2, detail: 1 },
   illustration: { colors: 16, detail: 1 },
   line: { mode: "mono", speckle: 1, detail: 0.5 },

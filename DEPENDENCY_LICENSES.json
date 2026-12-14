@@ -666,6 +666,12 @@
     "development": true
   },
   {
+    "name": "fit-curve",
+    "version": "0.2.0",
+    "license": "MIT",
+    "development": false
+  },
+  {
     "name": "flat-cache",
     "version": "4.0.1",
     "license": "MIT",

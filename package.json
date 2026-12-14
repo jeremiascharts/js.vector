@@ -19,6 +19,7 @@
   "dependencies": {
     "clipper-lib": "6.4.2",
     "fflate": "^0.8.2",
+    "fit-curve": "0.2.0",
     "imagetracerjs": "1.2.6",
     "lucide-react": "^0.468.0",
     "pdf-lib": "1.17.1",

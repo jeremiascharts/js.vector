@@ -275,7 +275,12 @@ export default function App() {
   );
   const sourceRef = useRef<Source | null>(null);
   const updateTrace = (patch: Partial<TraceSettings>) => {
-    setTraceSettings((s) => ({ ...s, ...patch }));
+    setTraceSettings((s) => {
+      const next = { ...s, ...patch };
+      if (patch.engine === "ink") next.mode = "mono";
+      if (next.mode !== "mono" && next.engine === "ink") next.engine = "auto";
+      return next;
+    });
     setDirty(true);
   };
   const savedLayouts = useRef<Partial<Record<Module, CutSettings>>>({});
@@ -1067,10 +1072,15 @@ export default function App() {
               ))}
             </select>
             <p className="muted">
-              {t(
-                "Un punto de partida. Cada ajuste es editable.",
-                "A starting point. Every setting is editable.",
-              )}
+              {traceSettings.engine === "ink"
+                ? t(
+                    "Negro sobre blanco o transparencia. Ajusta el umbral para engrosar o adelgazar el trazo.",
+                    "Black on white or transparency. Adjust threshold to change stroke weight.",
+                  )
+                : t(
+                    "Un punto de partida. Cada ajuste es editable.",
+                    "A starting point. Every setting is editable.",
+                  )}
             </p>
           </section>
           <section className="layers-section">
@@ -1611,6 +1621,9 @@ export default function App() {
                       {t("Auto · VTracer", "Auto · VTracer")}
                     </option>
                     <option value="vtracer">VTracer · WASM</option>
+                    <option value="ink">
+                      {t("Una tinta · subpíxel", "Single ink · subpixel")}
+                    </option>
                     <option value="imagetracer">ImageTracerJS</option>
                   </select>
                 </Field>
@@ -1685,7 +1698,7 @@ export default function App() {
                   value={traceSettings.speckle}
                   max={30}
                   onChange={(v) => updateTrace({ speckle: v })}
-                  suffix="px"
+                  suffix={traceSettings.engine === "ink" ? "px²" : "px"}
                 />
                 <NumberField
                   label={t("Suavizado / ruido", "Smoothing / noise")}

@@ -335,3 +335,59 @@ test("safe SVG reopens as native geometry at physical scale, while active conten
     await page.getByRole("button", { name: "Dismiss", exact: true }).click();
   }
 });
+
+test("single ink removes gray fringes from a blurred logo and keeps its hole", async ({
+  page,
+}) => {
+  const png = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 180;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "white";
+    g.fillRect(0, 0, 180, 180);
+    for (let i = 0; i < 8; i++) {
+      g.fillStyle =
+        "rgb(" +
+        [240, 210, 170, 140, 100, 75, 45, 30][i] +
+        " " +
+        [240, 210, 170, 140, 100, 75, 45, 30][i] +
+        " " +
+        [240, 210, 170, 140, 100, 75, 45, 30][i] +
+        ")";
+      g.beginPath();
+      g.arc(90, 90, 78 - i, 0, 2 * Math.PI);
+      g.arc(90, 90, 35 + i, 0, 2 * Math.PI, true);
+      g.fill();
+    }
+    return c.toDataURL().split(",")[1];
+  });
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "soft.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(png, "base64"),
+    });
+  await expect(page.getByText("Image imported. Ready to trace.")).toBeVisible();
+  const layers = page.getByRole("button", { name: "Open layers", exact: true });
+  if (await layers.isVisible()) await layers.click();
+  await page.getByLabel("Preset", { exact: true }).selectOption("ink");
+  const close = page.getByRole("button", { name: "Close layers", exact: true });
+  if (await close.isVisible()) await close.click();
+  await trace(page);
+  const svg = (await downloadAs(page, "svg")).bytes.toString();
+  expect(svg.match(/<path /g)).toHaveLength(1);
+  expect(svg).toContain('fill="#000000"');
+  expect(svg.match(/C/g)!.length).toBeLessThan(40);
+  const samples = await page.evaluate(async (s) => {
+    const im = new Image();
+    im.src = "data:image/svg+xml," + encodeURIComponent(s);
+    await im.decode();
+    const c = document.createElement("canvas");
+    c.width = c.height = 180;
+    const g = c.getContext("2d")!;
+    g.drawImage(im, 0, 0, 180, 180);
+    return [0, 40, 60, 90].map((x) => g.getImageData(x, 90, 1, 1).data[3]);
+  }, svg);
+  expect(samples).toEqual([0, 255, 0, 0]);
+});

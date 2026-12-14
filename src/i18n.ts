@@ -1,6 +1,7 @@
 export type Lang = "es" | "en";
 export const profileNames: Record<string, [string, string]> = {
   auto: ["Automático", "Automatic"],
+  ink: ["Logotipo · una tinta", "Logo · single ink"],
   logo: ["Logotipo", "Logo"],
   illustration: ["Ilustración", "Illustration"],
   line: ["Dibujo lineal", "Line art"],
@@ -25,6 +26,10 @@ export const messages: Record<string, [string, string]> = {
   format: [
     "Formato no compatible. Usa PNG, JPEG, WebP, BMP o SVG simple con formas cerradas, rellenos sólidos y sin contenido externo.",
     "Unsupported format. Use PNG, JPEG, WebP, BMP or simple SVG with closed shapes, solid fills and no external content.",
+  ],
+  inkBudget: [
+    "Demasiados bordes. Reduce el ruido o usa la vista previa.",
+    "Too many edges. Reduce noise or use preview.",
   ],
   fileBudget: [
     "El archivo supera 64 MB. Reduce su tamaño antes de importarlo.",
