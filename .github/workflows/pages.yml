@@ -25,6 +25,14 @@ jobs:
       - run: npm run licenses
       - run: npm run build
       - run: npm run verify:dist
+      # Avoid the Azure mirror that stalled while fetching Playwright system packages.
+      - name: Use the Ubuntu HTTPS archive on the isolated runner
+        run: |
+          for source in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
+            if [ -f "$source" ]; then
+              sudo sed -i -E 's|https?://azure\.archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' "$source"
+            fi
+          done
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:e2e
       - run: node scripts/test-update.mjs
