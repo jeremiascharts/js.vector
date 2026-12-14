@@ -107,13 +107,13 @@ test("heavy work can be cancelled while controls remain responsive", async ({
     .setInputFiles({
       name: "noise.png",
       mimeType: "image/png",
-      buffer: Buffer.from(png(fixture("noise", 1600))),
+      buffer: Buffer.from(png(fixture("noise", 2000))),
     });
   await expect(page.getByText("Image imported. Ready to trace.")).toBeVisible();
   await page.getByRole("button", { name: "Trace image", exact: true }).click();
   await page.getByRole("button", { name: "Toggle theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await page.locator(".processing button").click();
+  await page.locator(".processing button").press("Enter");
   await expect(
     page.getByText("Operation cancelled.", { exact: true }),
   ).toBeVisible();
