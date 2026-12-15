@@ -388,3 +388,97 @@ test("single ink removes gray fringes from a blurred logo and keeps its hole", a
   }, svg);
   expect(samples).toEqual([0, 255, 0, 0]);
 });
+
+test("automatic flat artwork keeps three paints, a sharp star, curves and fine holes", async ({
+  page,
+}) => {
+  const png = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 360;
+    c.height = 250;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "white";
+    g.fillRect(0, 0, 360, 250);
+    g.fillStyle = "#142535";
+    g.beginPath();
+    g.roundRect(2, 2, 356, 246, 44);
+    g.fill();
+    g.fillStyle = "#ffa700";
+    g.beginPath();
+    g.roundRect(10, 10, 340, 230, 36);
+    g.fill();
+    g.fillStyle = "#142535";
+    g.beginPath();
+    g.arc(97, 125, 62, 0, 2 * Math.PI);
+    g.fill();
+    g.fillStyle = "white";
+    g.beginPath();
+    g.arc(97, 125, 54, 0, 2 * Math.PI);
+    g.fill();
+    g.fillStyle = "#142535";
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5 - Math.PI / 2,
+        r = i % 2 ? 32 : 80;
+      g.lineTo(249 + r * Math.cos(a), 125 + r * Math.sin(a));
+    }
+    g.closePath();
+    g.fill();
+    g.fillStyle = "#142535";
+    g.beginPath();
+    g.arc(97, 125, 11, 0, 2 * Math.PI);
+    g.arc(97, 125, 9, 0, 2 * Math.PI, true);
+    g.fill();
+    return c.toDataURL().split(",")[1];
+  });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "badge.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download SVG", exact: true }).click();
+  const svg = (await readFile((await (await pending).path())!)).toString();
+  expect(svg.match(/<path /g)).toHaveLength(3);
+  for (const paint of ["#ffffff", "#142535", "#ffa700"])
+    expect(svg).toContain(paint);
+  expect(svg).not.toMatch(/NaN|Infinity|<image/);
+  const stats = await page.evaluate(async (s) => {
+    const root = new DOMParser().parseFromString(s, "image/svg+xml");
+    const curves = Array.from(root.querySelectorAll("path")).map(
+      (p) => p.getAttribute("d") || "",
+    );
+    const im = new Image();
+    im.src = "data:image/svg+xml," + encodeURIComponent(s);
+    await im.decode();
+    const c = document.createElement("canvas");
+    // Sample inside the two-pixel ring, away from the antialiased boundary.
+    c.width = 1440;
+    c.height = 1000;
+    const g = c.getContext("2d")!;
+    g.drawImage(im, 0, 0, c.width, c.height);
+    return {
+      nodes: curves.join("").match(/[MLCHV]/g)?.length,
+      segments: curves.join("").match(/C/g)?.length,
+      samples: [
+        [97, 125],
+        [107, 125],
+        [155, 125],
+        [249, 50],
+        [249, 125],
+        [19, 125],
+      ].map(([x, y]) => Array.from(g.getImageData(x * 4, y * 4, 1, 1).data)),
+    };
+  }, svg);
+  expect(stats.nodes).toBeLessThan(180);
+  expect(stats.segments).toBeGreaterThan(5);
+  const navy = [20, 37, 53, 255];
+  expect(stats.samples).toEqual([
+    [255, 255, 255, 255],
+    navy,
+    navy,
+    navy,
+    navy,
+    [255, 167, 0, 255],
+  ]);
+});

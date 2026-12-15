@@ -1104,20 +1104,28 @@ export default function App() {
               ))}
             </select>
             <p className="muted">
-              {profile === "auto" && engine === "Ink" && !dirty
+              {engine === "Flat" &&
+              !dirty &&
+              doc &&
+              traceSettings.hierarchy === "cutout"
                 ? t(
-                    "Una tinta detectada. El blanco queda transparente.",
-                    "Single ink detected. White becomes transparent.",
+                    "Colores planos detectados. Las capas comparten los mismos bordes.",
+                    "Flat colors detected. Layers share the same boundaries.",
                   )
-                : traceSettings.engine === "ink"
+                : profile === "auto" && engine === "Ink" && !dirty
                   ? t(
-                      "Negro sobre blanco o transparencia. Ajusta el umbral para engrosar o adelgazar el trazo.",
-                      "Black on white or transparency. Adjust threshold to change stroke weight.",
+                      "Una tinta detectada. El blanco queda transparente.",
+                      "Single ink detected. White becomes transparent.",
                     )
-                  : t(
-                      "Un punto de partida. Cada ajuste es editable.",
-                      "A starting point. Every setting is editable.",
-                    )}
+                  : traceSettings.engine === "ink"
+                    ? t(
+                        "Negro sobre blanco o transparencia. Ajusta el umbral para engrosar o adelgazar el trazo.",
+                        "Black on white or transparency. Adjust threshold to change stroke weight.",
+                      )
+                    : t(
+                        "Un punto de partida. Cada ajuste es editable.",
+                        "A starting point. Every setting is editable.",
+                      )}
             </p>
             {profile === "auto" && engine === "Ink" && !dirty && source && (
               <button

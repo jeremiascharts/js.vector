@@ -28,7 +28,12 @@ self.onmessage = async ({ data }) => {
       ? { ...automatic(image), preview: data.settings.preview }
       : data.settings;
     const run = (settings: typeof chosen) =>
-      vectorize(image, settings, (stage) => self.postMessage({ id, stage }));
+      vectorize(
+        image,
+        settings,
+        (stage) => self.postMessage({ id, stage }),
+        data.detect,
+      );
     let result;
     try {
       result = await run(chosen);
@@ -40,7 +45,19 @@ self.onmessage = async ({ data }) => {
       id,
       result: {
         ...result,
-        chosen: result.engine === "Ink" ? chosen : data.settings,
+        chosen:
+          result.engine === "Flat"
+            ? {
+                ...chosen,
+                speckle: 0,
+                colors: Math.max(
+                  2,
+                  new Set(result.doc.paths.map((p) => p.color)).size,
+                ),
+              }
+            : result.engine === "Ink"
+              ? chosen
+              : data.settings,
       },
     });
   } catch (error) {

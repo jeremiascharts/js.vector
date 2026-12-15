@@ -49,6 +49,7 @@ export async function vectorize(
   image: ImageData,
   s: TraceSettings,
   stage: (s: string) => void = () => {},
+  detect = false,
 ) {
   const start = performance.now();
   stage("prepare");
@@ -57,6 +58,14 @@ export async function vectorize(
     const { ink } = await import("./ink");
     const doc = ink(image, s);
     return { doc, ms: Math.round(performance.now() - start), engine: "Ink" };
+  }
+  if (s.engine === "auto" && s.mode === "color" && !s.removeBg && !s.smooth) {
+    stage("trace");
+    const { flat } = await import("./flat");
+    // A small mark may only be a pixel thick. Leave component removal opt-in on import.
+    const doc = flat(image, detect ? { ...s, speckle: 0 } : s);
+    if (doc)
+      return { doc, ms: Math.round(performance.now() - start), engine: "Flat" };
   }
   preprocess(image, s);
   for (let i = 3; i < image.data.length; i += 4) {

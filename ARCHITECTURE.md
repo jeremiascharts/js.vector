@@ -28,3 +28,9 @@ Vite base is `/js.vector/`. `new URL('./worker.ts', import.meta.url)` and `?url`
 ## Reused code
 
 RasterTrace commit `da5510e4570796b1a09b391fd456de74c5b3fefc`, MIT: WASM wrapper, compiled VTracer and pure image helpers. Its application UI, site branding and service worker were not reused. Full provenance and license texts are included. Rust source and Cargo.lock are in `wasm/`; release builds reuse the verified binary and do not need a Rust compiler.
+
+## Shared contours for flat artwork
+
+In auto color mode, the worker tests for a small palette in uniform interiors before quantization. The flat tracer estimates edge coverage from pairs of local paints and builds a graph with junctions. Adjacent colors reuse the same segments in opposite directions. The fitter checks signed distance before reconstructing rounded rectangles and circles. It intersects fitted line pairs at corners and fits cubic spans elsewhere. Automatic flat tracing leaves component removal off to protect small marks.
+
+Flat detection is limited to 4,194,304 pixels, 160,000 boundary samples and at most 12 paints within the requested color budget. Dense textures, large images, unsupported stacked layouts, explicit background removal and noise smoothing use the general tracer. Independent regions can show antialiasing seams in some renderers. Stacked output is useful for display when nested contours sit on a solid background. It deliberately overlaps shapes.
