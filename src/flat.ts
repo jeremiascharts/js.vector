@@ -30,10 +30,12 @@ function interiors({ data, width: w, height: h }: ImageData, limit: number) {
   const paints: number[][] = [];
   for (const [k, count] of [...counts].sort((a, b) => b[1] - a[1])) {
     const c = rgb(k);
-    if (paints.some((left) => dist(left, c) < 18 ** 2)) continue;
+    // Keep close pastels only when both have substantial exact interiors.
+    const separation = count >= Math.max(12, visible * 0.002) ? 7 : 18;
+    if (paints.some((left) => dist(left, c) < separation ** 2)) continue;
     if (count < 2) continue;
     paints.push(c);
-    if (paints.length > Math.min(limit, 12)) return;
+    if (paints.length > Math.min(limit, 64)) return;
   }
   if (paints.length) return paints;
 }
@@ -53,7 +55,7 @@ function clean(labels: Uint8Array, stride: number, size: number) {
     stride - 1,
     stride + 1,
   ];
-  const counts = new Uint32Array(13);
+  const counts = new Uint32Array(65);
   for (let start = stride + 1; start < labels.length - stride; start++) {
     const paint = labels[start];
     if (!paint || visited[start]) continue;
@@ -83,14 +85,16 @@ function clean(labels: Uint8Array, stride: number, size: number) {
 export function flat(
   image: ImageData,
   s: TraceSettings,
+  recovered?: number[][],
 ): VectorDoc | undefined {
   const { width: w, height: h, data } = image;
   if (w * h > 4194304) return;
-  const palette = interiors(image, s.colors);
-  if (!palette) return;
+  const palette = recovered ?? interiors(image, s.colors);
+  if (!palette?.length || palette.length > 64) return;
   const stride = w + 2;
   const labels = new Uint8Array(stride * (h + 2));
   const shades: number[] = [];
+  const interiorError = !recovered && palette.length > 8 ? 5 ** 2 : 30 ** 2;
   let uncertain = 0,
     visible = 0;
   for (let y = 0; y < h; y++)
@@ -110,22 +114,24 @@ export function flat(
         }
       }
       const n = (y + 1) * stride + x + 1;
-      if (best > 30 ** 2) {
+      if (best > interiorError) {
         uncertain++;
         if (uncertain > 100000) return;
         shades.push(n);
       }
       labels[n] = idx;
     }
-  if (uncertain > visible * 0.13) return;
+  if (uncertain > visible * (recovered ? 0.38 : 0.13)) return;
   // Only mix paints actually present nearby. A gray edge between black
   // and white must not acquire a third paint because it is closer in RGB.
   let outliers = 0;
+  const nearby: number[] = [];
+  const all = palette.map((_, i) => i);
   for (const n of shades) {
     const x = (n % stride) - 1,
       y = Math.floor(n / stride) - 1,
       i = (y * w + x) * 4;
-    let nearby = 0;
+    nearby.length = 0;
     for (let yy = Math.max(0, y - 2); yy <= Math.min(h - 1, y + 2); yy++)
       for (let xx = Math.max(0, x - 2); xx <= Math.min(w - 1, x + 2); xx++) {
         const k = labels[(yy + 1) * stride + xx + 1] - 1;
@@ -136,32 +142,63 @@ export function flat(
           (data[u] - a[0]) ** 2 +
             (data[u + 1] - a[1]) ** 2 +
             (data[u + 2] - a[2]) ** 2 <
-          30 ** 2
-        )
-          nearby |= 1 << k;
+          interiorError
+        ) {
+          if (!nearby.includes(k)) nearby.push(k);
+        }
       }
-    if (!(nearby & (nearby - 1))) nearby = (1 << palette.length) - 1;
+    // Prefer adjacent paints. Bound the pair search on tiny isolated
+    // features even with a full 64-swatch palette.
+    const pixel = [data[i], data[i + 1], data[i + 2]];
+    const options =
+      nearby.length >= 2
+        ? nearby
+        : all.length <= 12
+          ? all
+          : all
+              .slice()
+              .sort((a, b) => {
+                return dist(pixel, palette[a]) - dist(pixel, palette[b]);
+              })
+              .slice(0, 8);
     let best = Infinity;
-    for (let j = 0; j < palette.length; j++)
-      if (nearby & (1 << j))
-        for (let k = 0; k < j; k++)
-          if (nearby & (1 << k)) {
-            const a = palette[j],
-              b = palette[k];
-            let dot = 0,
-              error = 0;
-            for (let c = 0; c < 3; c++)
-              dot += (data[i + c] - a[c]) * (b[c] - a[c]);
-            const t = Math.max(0, Math.min(1, dot / dist(a, b)));
-            for (let c = 0; c < 3; c++)
-              error += (data[i + c] - a[c] - t * (b[c] - a[c])) ** 2;
-            if (error < best) {
-              best = error;
-              labels[n] = (t < 0.5 ? j : k) + 1;
-            }
-          }
-    if (best > 60 ** 2 && ++outliers > Math.max(8, visible * 0.0003)) return;
+    for (let m = 0; m < options.length; m++)
+      for (let l = 0; l < m; l++) {
+        const j = options[m],
+          k = options[l];
+        const a = palette[j],
+          b = palette[k];
+        let dot = 0,
+          error = 0;
+        for (let c = 0; c < 3; c++) dot += (data[i + c] - a[c]) * (b[c] - a[c]);
+        const t = Math.max(0, Math.min(1, dot / dist(a, b)));
+        for (let c = 0; c < 3; c++)
+          error += (data[i + c] - a[c] - t * (b[c] - a[c])) ** 2;
+        if (error < best) {
+          best = error;
+          labels[n] = (t < 0.5 ? j : k) + 1;
+        }
+      }
+    if (
+      best > 60 ** 2 &&
+      ++outliers > Math.max(8, visible * (recovered ? 0.014 : 0.0003))
+    )
+      return;
   }
+  return traceLabels(image, s, labels, visible, palette);
+}
+
+// Labels have a one-pixel transparent frame. Index zero is transparent.
+export function traceLabels(
+  image: ImageData,
+  s: TraceSettings,
+  labels: Uint8Array,
+  visible: number,
+  palette: number[][],
+  paintAt?: (index: number, x: number, y: number) => number[],
+): VectorDoc | undefined {
+  const { width: w, height: h, data } = image;
+  const stride = w + 2;
   clean(labels, stride, s.speckle);
   // If all four opaque corners agree, close shapes that touch the canvas
   // against the surrounding paint so the boundary can be fitted as one loop.
@@ -193,13 +230,15 @@ export function flat(
       dy = id % 2;
     const a = labels[n],
       b = labels[n + dx + stride * dy];
-    const u = palette[a - 1],
-      v = palette[b - 1];
+
     function coverage(x: number, y: number) {
       if (x < 0 || y < 0 || x >= w || y >= h) return a === frame ? 1 : 0;
       const i = 4 * (x + w * y);
       if (!a || !b) return a ? data[i + 3] / 255 : 1 - data[i + 3] / 255;
       // Project an antialiased pixel onto the two local paint colors.
+      const u = paintAt ? paintAt(a - 1, x + 0.5, y + 0.5) : palette[a - 1],
+        v = paintAt ? paintAt(b - 1, x + 0.5, y + 0.5) : palette[b - 1];
+      if (dist(u, v) < 1) return labels[(y + 1) * stride + x + 1] === a ? 1 : 0;
       let sum = 0;
       for (let c = 0; c < 3; c++) sum += (data[i + c] - v[c]) * (u[c] - v[c]);
       return Math.max(0, Math.min(1, sum / dist(u, v)));

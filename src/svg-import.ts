@@ -1,9 +1,9 @@
 import svgpath from "svgpath";
 import { svgDocument } from "./export";
-import type { VectorDoc, Shape } from "./types";
+import type { VectorDoc, Shape, Gradient } from "./types";
 
-// Never attach input nodes to the page. Only numeric path commands and solid
-// colors cross into the document model. Reject unsupported rendering semantics.
+// Never attach input nodes to the page. Only numeric path commands and validated
+// paints cross into the document model. Reject unsupported rendering semantics.
 function invalid(): never {
   throw new Error("format");
 }
@@ -89,7 +89,7 @@ export async function importVector(file: File) {
     .replace(/^<\?xml\s+[^?]*\?>\s*/i, "");
   if (
     !/^<svg[\s>]/.test(input) ||
-    /<[!?]|(?:href|on[a-z]+)\s*=|url\s*\(/i.test(input)
+    /<[!?]|(?:href|on[a-z]+)\s*=|url\s*\((?!#jvGrad\d+\))/i.test(input)
   )
     invalid();
   const root = new DOMParser().parseFromString(
@@ -124,10 +124,76 @@ export async function importVector(file: File) {
   )
     invalid();
   if (w && h && Math.abs(w / h / (width / height) - 1) > 0.001) invalid();
+  // Accept only the local, evenly spaced gradients emitted by this app.
+  // Rebuild from numbers and validated colors. Never retain a source URL.
+  const definitions = new Map<string, { gradient: Gradient; color: string }>();
+  const allowed = (el: Element, keys: string[]) => {
+    if (
+      el.namespaceURI !== root.namespaceURI ||
+      Array.from(el.attributes).some((a) => !keys.includes(a.name))
+    )
+      invalid();
+  };
+  const defs = Array.from(root.children).filter(
+    (el) => el.localName === "defs",
+  );
+  if (defs.length > 1) invalid();
+  if (defs.length) {
+    allowed(defs[0], []);
+    for (const el of defs[0].children) {
+      const kind =
+        el.localName === "linearGradient"
+          ? "linear"
+          : el.localName === "radialGradient"
+            ? "radial"
+            : invalid();
+      const keys =
+        kind === "linear" ? ["x1", "y1", "x2", "y2"] : ["cx", "cy", "r"];
+      allowed(el, ["id", "gradientUnits", "data-ink", ...keys]);
+      const id = el.getAttribute("id") ?? "";
+      if (
+        !/^jvGrad[0-9]{1,5}$/.test(id) ||
+        definitions.has(id) ||
+        definitions.size >= 64 ||
+        el.getAttribute("gradientUnits") !== "userSpaceOnUse"
+      )
+        invalid();
+      const coords = keys.map(
+        (key) =>
+          number(el.getAttribute(key) ?? invalid()) -
+          (key[0] === "x" || key === "cx" ? x : key === "r" ? 0 : y),
+      );
+      if (
+        kind === "radial"
+          ? coords[2] <= 0
+          : coords[0] === coords[2] && coords[1] === coords[3]
+      )
+        invalid();
+      const n = el.children.length;
+      if (n < 2 || n > 64) invalid();
+      const stops = Array.from(el.children).map((st, j) => {
+        allowed(st, ["stop-color", "offset"]);
+        if (
+          st.localName !== "stop" ||
+          st.children.length ||
+          number(st.getAttribute("offset") ?? invalid()) !== j / (n - 1)
+        )
+          invalid();
+        return color(st.getAttribute("stop-color") ?? invalid());
+      });
+      definitions.set(id, {
+        gradient: { kind, coords, stops },
+        color: color(
+          el.getAttribute("data-ink") ?? stops[Math.floor(stops.length / 2)],
+        ),
+      });
+    }
+  }
   const paths: Shape[] = [];
   let count = 0,
     nodes = 0;
   function visit(e: Element, inherited: string, depth: number) {
+    if (e === defs[0]) return;
     if (++count > 10000 || depth > 32 || e.namespaceURI !== root.namespaceURI)
       invalid();
     if (
@@ -209,9 +275,12 @@ export async function importVector(file: File) {
           invalid();
     });
     if (open) invalid();
+    const ref = fill.match(/^url\(#(jvGrad[0-9]+)\)$/)?.[1];
+    const paint = ref ? (definitions.get(ref) ?? invalid()) : undefined;
+    if (ref) definitions.delete(ref);
     paths.push({
       d: path.toString(),
-      color: color(weed ? stroke! : fill),
+      ...(paint ?? { color: color(weed ? stroke! : fill) }),
       ...(weed ? { role: "weed" as const } : {}),
     });
   }

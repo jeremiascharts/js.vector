@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-15 — Automatic artwork tracing
+
+- Recover up to 64 solid paints, guard close pastels, retain sharp single ink and use a second palette estimate for compressed artwork and thin marks.
+- Fit linear and radial gradients, including multiple fills, in the local worker. Preserve them in SVG and vector PDF. Reopen generated gradient SVGs and use each fill as a flat ink in Cut Studio.
+- Added 24 original logo studies, scale checks, color regression thresholds, PDF shading checks and an SVG round-trip test across browsers.
+
 ## 1.0.0 — 2026-12-14
 
 - Added bilingual, dark/light, responsive editor with Vector Studio, Cut Studio, Print & Cut and raster DTF/Sublimation preparation.

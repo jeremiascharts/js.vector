@@ -30,3 +30,17 @@ La geometría del anillo obtuvo IoU 98,53 % con VTracer y 97,98 % con ImageTrace
 La prueba [de memoria](docs/memory.json) mide únicamente memoria JavaScript retenida en el hilo principal después de doce conversiones. No mide el pico del proceso, WASM o la GPU. Ambos motores funcionan en las pruebas de escritorios y vistas móviles emuladas. No se midieron teléfonos físicos.
 
 Para repetir la serie después de compilar, ejecutar `JV_BENCH=1 npx playwright test tests/e2e/benchmark.spec.ts --project=chromium`.
+
+## Automatic logo comparison · 2026-12-15
+
+Local Chromium, identical Canvas inputs, previous release `9cf67fa` versus this change. Each input was imported with no parameter edits. The downloaded SVG was rendered at source size. Error is mean absolute RGB channel difference on a 0–255 scale over the union of visible pixels, composited on black and white. The single-ink monogram uses white only because its white background is intentionally removed. All 24 designs have equal weight. Dimensions are 320 × 240, except the 96 × 72 badge.
+
+| Measure | Previous | Updated |
+| --- | ---: | ---: |
+| Mean absolute RGB error | 6.98 | 1.81 |
+| Mean fraction of pixels with error above 40 | 2.32% | 0.87% |
+| Average nodes per file | 485 | 245 |
+| Linear glyph nodes | 479 | 18 |
+| Radial disc nodes | 624 | 9 |
+
+Error improved in 19 cases and stayed equal to three decimal places in five. The 19, 21 and 31 paint studies retained all their paints. These are development fixtures, not an independent evaluation of arbitrary images. The largest remaining errors occurred on fine overlapping strokes and low-resolution type. Conical blends use quantization and may show bands. The pixel score does not measure cutability. See TESTING.md for reproduction.

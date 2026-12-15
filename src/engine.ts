@@ -2,7 +2,7 @@ import { preprocess } from "./pixels";
 import ImageTracer from "imagetracerjs";
 import init, { trace } from "./vendor/rastertrace_wasm.js";
 import wasmUrl from "./vendor/rastertrace_wasm_bg.wasm?url";
-import { quantize } from "./vendor/quantize.js";
+import { analyzeFlatness, quantize } from "./vendor/quantize.js";
 import {
   medianFilter,
   smoothOutlines,
@@ -45,6 +45,21 @@ export function parseEngineSvg(
   }
   return { width, height, paths };
 }
+// Blurred borders create many gray pixels. Keep the ink threshold path
+// when these are a substantial fraction of the mark itself.
+function solidInk({ data }: ImageData, color: string) {
+  const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  let ink = 0,
+    fringe = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128 || Math.min(data[i], data[i + 1], data[i + 2]) > 248)
+      continue;
+    if (data[i] === rgb[0] && data[i + 1] === rgb[1] && data[i + 2] === rgb[2])
+      ink++;
+    else fringe++;
+  }
+  return ink > fringe * 7;
+}
 export async function vectorize(
   image: ImageData,
   s: TraceSettings,
@@ -55,6 +70,24 @@ export async function vectorize(
   stage("prepare");
   if (s.engine === "ink" && s.mode === "mono") {
     stage("trace");
+    // Sharp two-paint marks benefit from the shared corner fitter. Preserve
+    // their actual dark ink while still removing the white backing.
+    if (detect) {
+      const { flat } = await import("./flat");
+      const crisp = flat(image, { ...s, colors: 2, speckle: 0 });
+      if (
+        crisp?.paths.length === 2 &&
+        crisp.paths.some((p) => p.color === "#ffffff")
+      ) {
+        const paths = crisp.paths.filter((p) => p.color !== "#ffffff");
+        if (paths.length === 1 && solidInk(image, paths[0].color))
+          return {
+            doc: { ...crisp, paths },
+            ms: Math.round(performance.now() - start),
+            engine: "Ink",
+          };
+      }
+    }
     const { ink } = await import("./ink");
     const doc = ink(image, s);
     return { doc, ms: Math.round(performance.now() - start), engine: "Ink" };
@@ -63,7 +96,33 @@ export async function vectorize(
     stage("trace");
     const { flat } = await import("./flat");
     // A small mark may only be a pixel thick. Leave component removal opt-in on import.
-    const doc = flat(image, detect ? { ...s, speckle: 0 } : s);
+    const settings = detect ? { ...s, speckle: 0, colors: 64 } : s;
+    let doc = flat(image, settings);
+    if (!doc && detect && image.width * image.height <= 4194304) {
+      const { gradients } = await import("./gradients");
+      doc = gradients(image, settings);
+      if (doc)
+        return {
+          doc,
+          ms: Math.round(performance.now() - start),
+          engine: "Gradient",
+        };
+      const analysis = analyzeFlatness(image);
+      if (analysis.flat && analysis.solids?.length) {
+        const paints: number[][] = [];
+        for (const c of analysis.solids) {
+          if (
+            !paints.some(
+              (p) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < 18,
+            )
+          )
+            paints.push(c);
+        }
+        if (paints.length >= 2) doc = flat(image, settings, paints);
+      }
+      if (!doc)
+        s = { ...s, colors: Math.min(32, Math.max(8, analysis.colorCount)) };
+    }
     if (doc)
       return { doc, ms: Math.round(performance.now() - start), engine: "Flat" };
   }
@@ -138,5 +197,10 @@ export async function vectorize(
   if (s.mode === "mono")
     doc = { ...doc, paths: doc.paths.filter((p) => p.color !== "#ffffff") };
   if (!doc.paths.length) throw new Error("empty");
-  return { doc, ms: Math.round(performance.now() - start), engine };
+  return {
+    doc,
+    ms: Math.round(performance.now() - start),
+    engine,
+    settings: s,
+  };
 }

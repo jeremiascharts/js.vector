@@ -227,6 +227,7 @@ export default function App() {
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [engine, setEngine] = useState("");
   const [reduced, setReduced] = useState(false);
+  const detected = useRef(false);
   const [dirty, setDirty] = useState(false);
   const [auto, setAuto] = useState(false);
   const [dpi, setDpi] = useState(300);
@@ -347,6 +348,7 @@ export default function App() {
       if (id !== generation.current) return;
       if (sil) setSilhouette(r.doc);
       else {
+        detected.current = detect;
         if (detect) setTraceSettings(r.chosen);
         setReduced(
           r.doc.width !== input.width || r.doc.height !== input.height,
@@ -416,6 +418,7 @@ export default function App() {
       sourceRef.current = next;
       setSource(next);
       setPrintUrl(next.url);
+      detected.current = false;
       setDoc(vector?.doc ?? null);
       setSilhouette(null);
       setCutResult(null);
@@ -533,7 +536,11 @@ export default function App() {
               .filter(
                 (p) => !hidden.includes(p.color) && (!solo || p.color === solo),
               )
-              .map((p) => ({ ...p, color: colorEdits[p.color] || p.color })),
+              .map((p) =>
+                colorEdits[p.color]
+                  ? { ...p, gradient: undefined, color: colorEdits[p.color] }
+                  : p,
+              ),
           }
         : null,
     [doc, hidden, solo, colorEdits],
@@ -729,11 +736,50 @@ export default function App() {
   function vectorSvg() {
     return (
       <>
+        <defs>
+          {activeDoc?.paths.map(({ gradient: g }, i) => {
+            if (!g) return null;
+            const [a, b, c, d] = g.coords;
+            const stops = g.stops.map((v, j) => (
+              <stop key={j} offset={j / (g.stops.length - 1)} stopColor={v} />
+            ));
+            return g.kind === "linear" ? (
+              <linearGradient
+                key={i}
+                id={"jvGrad" + i}
+                gradientUnits="userSpaceOnUse"
+                x1={a}
+                y1={b}
+                x2={c}
+                y2={d}
+              >
+                {stops}
+              </linearGradient>
+            ) : (
+              <radialGradient
+                key={i}
+                id={"jvGrad" + i}
+                gradientUnits="userSpaceOnUse"
+                cx={a}
+                cy={b}
+                r={c}
+              >
+                {stops}
+              </radialGradient>
+            );
+          })}
+        </defs>
         {activeDoc?.paths.map((p, i) => (
           <path
             key={i}
             d={p.d}
-            fill={outline || p.role === "weed" ? "none" : p.color}
+            fill={
+              outline || p.role === "weed"
+                ? "none"
+                : p.gradient
+                  ? "url(#jvGrad" + i + ")"
+                  : p.color
+            }
             stroke={
               outline || p.role === "weed" ? "var(--drawing-line)" : undefined
             }
@@ -1104,28 +1150,33 @@ export default function App() {
               ))}
             </select>
             <p className="muted">
-              {engine === "Flat" &&
-              !dirty &&
-              doc &&
-              traceSettings.hierarchy === "cutout"
+              {doc?.paths.some((p) => p.gradient) && !dirty
                 ? t(
-                    "Colores planos detectados. Las capas comparten los mismos bordes.",
-                    "Flat colors detected. Layers share the same boundaries.",
+                    "Degradado detectado. SVG y PDF conservan la transición. Al cambiar su color o preparar el corte se usa una tinta plana.",
+                    "Gradient detected. SVG and PDF preserve the blend. Recoloring or preparing a cut uses a solid ink.",
                   )
-                : profile === "auto" && engine === "Ink" && !dirty
+                : engine === "Flat" &&
+                    !dirty &&
+                    doc &&
+                    traceSettings.hierarchy === "cutout"
                   ? t(
-                      "Una tinta detectada. El blanco queda transparente.",
-                      "Single ink detected. White becomes transparent.",
+                      "Colores planos detectados. Las capas comparten los mismos bordes.",
+                      "Flat colors detected. Layers share the same boundaries.",
                     )
-                  : traceSettings.engine === "ink"
+                  : profile === "auto" && engine === "Ink" && !dirty
                     ? t(
-                        "Negro sobre blanco o transparencia. Ajusta el umbral para engrosar o adelgazar el trazo.",
-                        "Black on white or transparency. Adjust threshold to change stroke weight.",
+                        "Una tinta detectada. El blanco queda transparente.",
+                        "Single ink detected. White becomes transparent.",
                       )
-                    : t(
-                        "Un punto de partida. Cada ajuste es editable.",
-                        "A starting point. Every setting is editable.",
-                      )}
+                    : traceSettings.engine === "ink"
+                      ? t(
+                          "Negro sobre blanco o transparencia. Ajusta el umbral para engrosar o adelgazar el trazo.",
+                          "Black on white or transparency. Adjust threshold to change stroke weight.",
+                        )
+                      : t(
+                          "Un punto de partida. Cada ajuste es editable.",
+                          "A starting point. Every setting is editable.",
+                        )}
             </p>
             {profile === "auto" && engine === "Ink" && !dirty && source && (
               <button
@@ -1215,7 +1266,14 @@ export default function App() {
                         title={t("Aislar capa", "Isolate layer")}
                       >
                         <strong>
-                          {t("Color", "Color")} {String(i + 1).padStart(2, "0")}
+                          {module === "vector" &&
+                          !colorEdits[color] &&
+                          doc?.paths.some(
+                            (p) => p.gradient && p.color === color,
+                          )
+                            ? t("Degradado", "Gradient")
+                            : t("Color", "Color")}{" "}
+                          {String(i + 1).padStart(2, "0")}
                         </strong>
                         <small>
                           {(colorEdits[color] || color).toUpperCase()}
@@ -1869,7 +1927,17 @@ export default function App() {
                 <button
                   className="action-button"
                   disabled={!source}
-                  onClick={() => (traceBusy ? cancel() : void convert())}
+                  onClick={() =>
+                    traceBusy
+                      ? cancel()
+                      : void convert(
+                          source,
+                          traceSettings,
+                          false,
+                          printUrl,
+                          !dirty && detected.current,
+                        )
+                  }
                 >
                   {traceBusy ? <Square size={14} /> : <Play size={14} />}{" "}
                   {traceBusy
@@ -1883,7 +1951,13 @@ export default function App() {
                       const full = { ...traceSettings, preview: false };
                       setTraceSettings(full);
                       setDirty(false);
-                      void convert(source, full);
+                      void convert(
+                        source,
+                        full,
+                        false,
+                        printUrl,
+                        !dirty && detected.current,
+                      );
                     }}
                   >
                     {t(
@@ -2468,7 +2542,12 @@ export default function App() {
                 {stats.nodes} {t("nodos", "nodes")}
               </span>
               <span>
-                {stats.colors} {t("colores", "colors")}
+                {stats.colors}{" "}
+                {activeDoc?.paths.some((p) => p.gradient)
+                  ? stats.colors === 1
+                    ? t("relleno", "fill")
+                    : t("rellenos", "fills")
+                  : t("colores", "colors")}
               </span>
               <span>{stats.kb} KB</span>
             </>

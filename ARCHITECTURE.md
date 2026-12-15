@@ -2,7 +2,7 @@
 
 ## Runtime and data flow
 
-`File / clipboard / drop → signature validation → browser image decoder → RGBA → disposable Worker → quantization / VTracer WASM or ImageTracerJS → normalized path document → preview / palette edits → disposable geometry Worker → physical document → exporter`.
+`File / clipboard / drop → signature validation → browser image decoder → RGBA → disposable Worker → automatic analysis / Ink / Flat / Gradient / quantization and VTracer WASM or ImageTracerJS → normalized path document → preview / palette edits → disposable geometry Worker → physical document → exporter`.
 
 - `src/types.ts`: the compact document model (`width`, `height`, ordered filled paths). Traced coordinates are pixels. Physical export/cut coordinates are millimeters. Cut markers have explicit roles and are retained in all individual layer exports.
 - `src/engine.ts`, `pixels.ts`: local preprocessing, optional median/mode smoothing, RasterTrace quantizer, VTracer or ImageTracerJS adapter. There is no invented numeric progress; Worker stages describe actual work.
@@ -33,4 +33,12 @@ RasterTrace commit `da5510e4570796b1a09b391fd456de74c5b3fefc`, MIT: WASM wrapper
 
 In auto color mode, the worker tests for a small palette in uniform interiors before quantization. The flat tracer estimates edge coverage from pairs of local paints and builds a graph with junctions. Adjacent colors reuse the same segments in opposite directions. The fitter checks signed distance before reconstructing rounded rectangles and circles. It intersects fitted line pairs at corners and fits cubic spans elsewhere. Automatic flat tracing leaves component removal off to protect small marks.
 
-Flat detection is limited to 4,194,304 pixels, 160,000 boundary samples and at most 12 paints within the requested color budget. Dense textures, large images, unsupported stacked layouts, explicit background removal and noise smoothing use the general tracer. Independent regions can show antialiasing seams in some renderers. Stacked output is useful for display when nested contours sit on a solid background. It deliberately overlaps shapes.
+Flat detection is limited to 4,194,304 pixels, 160,000 boundary samples and at most 64 paints within the requested color budget. Dense textures, large images, unsupported stacked layouts, explicit background removal and noise smoothing use the general tracer. Independent regions can show antialiasing seams in some renderers. Stacked output is useful for display when nested contours sit on a solid background. It deliberately overlaps shapes.
+
+## Automatic paint recovery
+
+Automatic imports start with ink classification and exact interior samples. For sharp dark artwork with just two paints, the contour fitter can keep the original dark ink and discard white. Blurred marks use the luminance threshold. In color mode, large uniform areas support smaller color differences than sparse pixels. The edge solver searches local candidates without a 32-bit palette mask.
+
+When exact interiors fail, `src/gradients.ts` partitions visible pixels by local channel differences, bounded to 24 significant connected regions. It estimates a linear direction from the RGB structure tensor and a radial center by least squares. It fits up to 49 evenly spaced color stops, checks sampled residuals and requires coverage of at least 90% on small marks or 95% elsewhere. The remaining fringe pixels need a nearby assigned region. The shared boundary solver uses the local predicted colors for subpixel edge coverage. Rejected fits can use RasterTrace's palette estimate, then VTracer with an adaptive 8–32 color request. These additional analyses are limited to 4,194,304 pixels. Explicit settings and larger inputs retain their own limits.
+
+Gradients have coordinates in document units and a representative solid layer color. Physical sizing scales paths and gradient coordinates together. PDF uses clipped axial and radial shading with stitched RGB functions. The SVG serializer generates internal references. The cutting worker receives the same paths and groups them by representative solid color. A gradient produces no separate cuts for its individual stops.

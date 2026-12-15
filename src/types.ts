@@ -1,5 +1,12 @@
 export type Point = { X: number; Y: number };
+export type Gradient = {
+  kind: "linear" | "radial";
+  // User space coordinates. x1,y1,x2,y2 or cx,cy,r
+  coords: number[];
+  stops: string[];
+};
 export type Shape = {
+  gradient?: Gradient;
   d: string;
   color: string;
   role?: "registration" | "weed";

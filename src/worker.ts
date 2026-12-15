@@ -46,7 +46,7 @@ self.onmessage = async ({ data }) => {
       result: {
         ...result,
         chosen:
-          result.engine === "Flat"
+          result.engine === "Flat" || result.engine === "Gradient"
             ? {
                 ...chosen,
                 speckle: 0,
@@ -57,7 +57,7 @@ self.onmessage = async ({ data }) => {
               }
             : result.engine === "Ink"
               ? chosen
-              : data.settings,
+              : (result.settings ?? data.settings),
       },
     });
   } catch (error) {

@@ -8,12 +8,39 @@ export function physicalDoc(doc: VectorDoc, width: number): VectorDoc {
     height: doc.height * scale,
     paths: doc.paths.map((p) => ({
       ...p,
+      ...(p.gradient
+        ? {
+            gradient: {
+              ...p.gradient,
+              coords: p.gradient.coords.map((v) => v * scale),
+            },
+          }
+        : {}),
       d: svgpath(p.d).scale(scale).round(4).toString(),
     })),
   };
 }
 export function svgDocument(doc: VectorDoc, outline = false, mirrored = false) {
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(doc.width)}mm" height="${fmt(doc.height)}mm" viewBox="0 0 ${fmt(doc.width)} ${fmt(doc.height)}"><title>js.vector${mirrored ? " — MIRRORED / ESPEJADO" : ""}</title><desc>Local processing. Verify dimensions and test cut before production.${mirrored ? " Already mirrored: disable mirror in cutter software." : ""}</desc>${doc.paths.map((p) => `<path d="${p.d}" fill="${outline || p.role === "weed" ? "none" : p.color}"${outline || p.role === "weed" ? ' stroke="' + p.color + '" stroke-width="0.1"' : ""} fill-rule="nonzero"/>`).join("")}</svg>`;
+  const defs = outline
+    ? ""
+    : doc.paths
+        .map(({ gradient: g, color }, i) => {
+          if (!g) return "";
+          const [a, b, c, d] = g.coords.map(fmt);
+          const position =
+            g.kind === "linear"
+              ? `x1="${a}" y1="${b}" x2="${c}" y2="${d}"`
+              : `cx="${a}" cy="${b}" r="${c}"`;
+          const stops = g.stops
+            .map(
+              (v, j) =>
+                `<stop offset="${j / (g.stops.length - 1)}" stop-color="${v}"/>`,
+            )
+            .join("");
+          return `<${g.kind}Gradient id="jvGrad${i}" gradientUnits="userSpaceOnUse" data-ink="${color}" ${position}>${stops}</${g.kind}Gradient>`;
+        })
+        .join("");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(doc.width)}mm" height="${fmt(doc.height)}mm" viewBox="0 0 ${fmt(doc.width)} ${fmt(doc.height)}"><title>js.vector${mirrored ? " — MIRRORED / ESPEJADO" : ""}</title><desc>Local processing. Verify dimensions and test cut before production.${mirrored ? " Already mirrored: disable mirror in cutter software." : ""}</desc>${defs ? "<defs>" + defs + "</defs>" : ""}${doc.paths.map((p, i) => `<path d="${p.d}" fill="${outline || p.role === "weed" ? "none" : p.gradient ? "url(#jvGrad" + i + ")" : p.color}"${outline || p.role === "weed" ? ' stroke="' + p.color + '" stroke-width="0.1"' : ""} fill-rule="nonzero"/>`).join("")}</svg>`;
 }
 export function dxfDocument(doc: VectorDoc, tolerance = 0.1) {
   const pairs: (string | number)[] = [];
@@ -134,11 +161,69 @@ export function dxfDocument(doc: VectorDoc, tolerance = 0.1) {
   return pairs.join("\n") + "\n";
 }
 export async function pdfDocument(doc: VectorDoc) {
-  const { PDFDocument, rgb } = await import("pdf-lib");
+  const {
+    PDFDocument,
+    rgb,
+    PDFName,
+    PDFOperator,
+    PDFOperatorNames,
+    drawSvgPath,
+    clip,
+    endPath,
+    popGraphicsState,
+  } = await import("pdf-lib");
   const pdf = await PDFDocument.create();
   const k = 72 / 25.4;
   const page = pdf.addPage([doc.width * k, doc.height * k]);
-  for (const p of doc.paths) {
+  const shadings = pdf.context.obj({});
+  for (const [index, p] of doc.paths.entries()) {
+    if (p.gradient) {
+      const { kind, coords, stops } = p.gradient;
+      const colors = stops.map((color) =>
+        [1, 3, 5].map((j) => parseInt(color.slice(j, j + 2), 16) / 255),
+      );
+      const name = PDFName.of("Shade" + index);
+      const [x, y, r] = coords;
+      const functions = colors.slice(1).map((c, i) => ({
+        FunctionType: 2,
+        Domain: [0, 1],
+        C0: colors[i],
+        C1: c,
+        N: 1,
+      }));
+      const shading = pdf.context.obj({
+        ShadingType: kind === "linear" ? 2 : 3,
+        ColorSpace: "DeviceRGB",
+        Coords: kind === "linear" ? coords : [x, y, 0, x, y, r],
+        Extend: [true, true],
+        Function: {
+          FunctionType: 3,
+          Domain: [0, 1],
+          Functions: functions,
+          Bounds: functions.slice(1).map((_, i) => (i + 1) / functions.length),
+          Encode: functions.flatMap(() => [0, 1]),
+        },
+      });
+      shadings.set(name, pdf.context.register(shading));
+      // Keep pdf-lib's SVG transform and path, replacing final fill + restore
+      // with a clipped PDF axial/radial shading in the same coordinate system.
+      const ops = drawSvgPath(p.d, {
+        x: 0,
+        y: doc.height * k,
+        scale: k,
+        color: rgb(0, 0, 0),
+        borderWidth: 0,
+        borderColor: undefined,
+      });
+      page.pushOperators(
+        ...ops.slice(0, -2),
+        clip(),
+        endPath(),
+        PDFOperator.of(PDFOperatorNames.ShadingFill, [name]),
+        popGraphicsState(),
+      );
+      continue;
+    }
     const [r, g, b] = [1, 3, 5].map(
       (i) => parseInt(p.color.slice(i, i + 2), 16) / 255,
     );
@@ -151,6 +236,8 @@ export async function pdfDocument(doc: VectorDoc) {
         : { color: rgb(r, g, b), borderWidth: 0 }),
     });
   }
+  if (shadings.keys().length)
+    page.node.Resources()!.set(PDFName.of("Shading"), shadings);
   pdf.setTitle("js.vector");
   pdf.setProducer("js.vector — local browser export");
   return pdf.save();

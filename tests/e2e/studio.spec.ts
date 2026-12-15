@@ -482,3 +482,41 @@ test("automatic flat artwork keeps three paints, a sharp star, curves and fine h
     [255, 167, 0, 255],
   ]);
 });
+
+test("automatic gradient survives SVG round-trip, PDF and conversion to one cut layer", async ({
+  page,
+}) => {
+  const { makeLogo } = await import("../logos");
+  const raw = await page.evaluate(makeLogo, "lineal" as const);
+  const load = (name: string, mimeType: string, buffer: Buffer) =>
+    page.locator("input[type=file]").setInputFiles({ name, mimeType, buffer });
+  await load(
+    "blend.png",
+    "image/png",
+    Buffer.from(raw.split(",")[1], "base64"),
+  );
+  await expect(page.locator("linearGradient")).toHaveCount(1);
+  const first = await downloadAs(page, "svg");
+  const svg = first.bytes.toString();
+  expect(svg).toContain('fill="url(#jvGrad0)"');
+  expect(svg.match(/<path /g)).toHaveLength(1);
+  await load("blend.svg", "image/svg+xml", first.bytes);
+  await expect(page.getByText(/SVG imported/)).toBeVisible();
+  const second = await downloadAs(page, "svg");
+  expect(second.bytes.toString().match(/<defs>.*<\/defs>/)?.[0]).toBe(
+    svg.match(/<defs>.*<\/defs>/)?.[0],
+  );
+  const pdf = await downloadAs(page, "pdf");
+  expect(pdf.bytes.subarray(0, 4).toString()).toBe("%PDF");
+  await page.getByRole("button", { name: "Cut Studio", exact: true }).click();
+  await expect(page.locator("linearGradient")).toHaveCount(0);
+  const cut = await downloadAs(page, "svg");
+  expect(cut.bytes.toString()).not.toMatch(/Gradient|url\(|<image/);
+  expect(cut.bytes.toString()).toContain("<path ");
+  await load(
+    "bad.svg",
+    "image/svg+xml",
+    Buffer.from(svg.replace("<stop ", '<stop style="fill:red" ')),
+  );
+  await expect(page.getByText(/Unsupported format/)).toBeVisible();
+});
