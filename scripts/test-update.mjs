@@ -1,6 +1,15 @@
-/* global navigator, caches, window */
+/* global navigator, caches */
 import { createHash } from "node:crypto";
 import http from "node:http";
+import { setTimeout as delay } from "node:timers/promises";
+async function waitForState(page, predicate, arg) {
+  const end = Date.now() + 30000;
+  while (!(await page.evaluate(predicate, arg))) {
+    if (Date.now() > end)
+      throw new Error("Timeout checking " + predicate.toString());
+    await delay(75);
+  }
+}
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import assert from "node:assert/strict";
@@ -61,7 +70,16 @@ try {
   const page = await context.newPage();
   await page.goto(url);
   await page.evaluate(() => navigator.serviceWorker.ready);
+  await waitForState(
+    page,
+    async () =>
+      (await navigator.serviceWorker.ready).active?.state === "activated",
+  );
   await page.reload();
+  await waitForState(
+    page,
+    () => navigator.serviceWorker.controller?.state === "activated",
+  );
   await page.waitForSelector("[data-testid=artwork] path");
   const keys = await page.evaluate(async () => {
     await caches.open("other-application");
@@ -72,25 +90,32 @@ try {
     const r = await navigator.serviceWorker.ready;
     await r.update();
   });
-  await page.waitForFunction(
+  await waitForState(
+    page,
     async () => !!(await navigator.serviceWorker.getRegistration()).waiting,
   );
   const pending = await page.evaluate(() => caches.keys());
   assert.equal(pending.length, 3);
   // Reopening a controlled page immediately can keep the old worker alive.
-  // Observe the waiting worker from a same-origin page outside its scope.
+  // Observe completion through the new release's activation work. Another
+  // tab can miss the transient waiting state even when the first saw it.
   const observer = await context.newPage();
   await observer.goto(new URL("/observer", url).href);
-  await observer.evaluate(async (scope) => {
-    const reg = await navigator.serviceWorker.getRegistration(scope);
-    if (!reg?.waiting) throw new Error("Expected an installed update");
-    const worker = reg.waiting;
-    worker.addEventListener("statechange", () => {
-      if (worker.state === "activated") window.activated = true;
-    });
-  }, url);
+  const previous = keys.find((k) => k.startsWith("js-vector-"));
+  assert(previous);
   await page.close();
-  await observer.waitForFunction(() => window.activated === true);
+  await waitForState(
+    observer,
+    async ({ scope, previous }) => {
+      const reg = await navigator.serviceWorker.getRegistration(scope);
+      return (
+        reg?.active?.state === "activated" &&
+        !reg.waiting &&
+        !(await caches.keys()).includes(previous)
+      );
+    },
+    { scope: url, previous },
+  );
   const after = await observer.evaluate(() => caches.keys());
   console.log({ keys, pending, after });
   assert.equal(after.length, 2);
