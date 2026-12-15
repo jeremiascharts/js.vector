@@ -35,3 +35,5 @@ La certificación física queda pendiente. Usar un patrón de 100 mm con huecos 
 ## Prueba de logotipos automáticos
 
 Tras compilar, ejecuta `JV_LOGOS=test-results/logos npx playwright test tests/e2e/logos.spec.ts --project=chromium`. La prueba importa por la interfaz 24 dibujos originales de Canvas, descarga y decodifica cada SVG y guarda fuentes, resultados y métricas. También verifica nueve combinaciones de tamaño y diseño. Las fuentes del sistema y la rasterización pueden variar entre plataformas. La prueba de reapertura de SVG, PDF y preparación para corte se ejecuta en los cinco perfiles del navegador. Los casos sintéticos no certifican resultados universales ni la producción física.
+
+La prueba de actualización de `scripts/test-update.mjs` simula una respuesta HTML con diez minutos de caché HTTP. La segunda instalación debe recibir el HTML nuevo y, al cerrar la pestaña anterior, abrir sin red tanto la raíz de Pages como index.html con la segunda versión. También se comprueba la conservación de una caché ajena.
