@@ -40,15 +40,13 @@ test("measure engines on reproducible synthetic fixtures", async ({
         });
         continue;
       }
-      await page
-        .locator("input[type=file]")
-        .setInputFiles({
-          name: name + ".png",
-          mimeType: "image/png",
-          buffer: Buffer.from(png(source)),
-        });
+      await page.locator("input[type=file]").setInputFiles({
+        name: name + ".png",
+        mimeType: "image/png",
+        buffer: Buffer.from(png(source)),
+      });
       await expect(
-        page.getByText("Image imported. Ready to trace.", { exact: true }),
+        page.getByRole("button", { name: "Download SVG", exact: true }),
       ).toBeVisible();
       await page
         .getByRole("combobox", { name: "Engine", exact: true })
@@ -132,15 +130,13 @@ test("measure engines on reproducible synthetic fixtures", async ({
   for (const engine of ["vtracer", "imagetracer"])
     for (const resolution of [800, 1600]) {
       const source = fixture("multilayer", resolution);
-      await page
-        .locator("input[type=file]")
-        .setInputFiles({
-          name: `large-${resolution}.png`,
-          mimeType: "image/png",
-          buffer: Buffer.from(png(source)),
-        });
+      await page.locator("input[type=file]").setInputFiles({
+        name: `large-${resolution}.png`,
+        mimeType: "image/png",
+        buffer: Buffer.from(png(source)),
+      });
       await expect(
-        page.getByText("Image imported. Ready to trace.", { exact: true }),
+        page.getByRole("button", { name: "Download SVG", exact: true }),
       ).toBeVisible();
       await page
         .getByRole("combobox", { name: "Engine", exact: true })

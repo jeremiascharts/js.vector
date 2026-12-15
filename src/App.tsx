@@ -71,7 +71,12 @@ type Source = {
   height: number;
   name: string;
 };
-type TraceResult = { doc: VectorDoc; ms: number; engine: string };
+type TraceResult = {
+  chosen: TraceSettings;
+  doc: VectorDoc;
+  ms: number;
+  engine: string;
+};
 function Field({
   label,
   children,
@@ -275,6 +280,7 @@ export default function App() {
   );
   const sourceRef = useRef<Source | null>(null);
   const updateTrace = (patch: Partial<TraceSettings>) => {
+    if (traceBusy && module === "vector") cancel();
     setTraceSettings((s) => {
       const next = { ...s, ...patch };
       if (patch.engine === "ink") next.mode = "mono";
@@ -299,6 +305,7 @@ export default function App() {
     settings = traceSettings,
     sil = false,
     url = printUrl,
+    detect = false,
   ) {
     if (!input) return;
     traceJob.current?.cancel();
@@ -310,10 +317,15 @@ export default function App() {
       const image = await imagePixels(
         sil ? url : input.url,
         sil ? false : settings.preview,
-      );
+      ).catch((e) => {
+        if (!detect || e.message !== "traceBudget") throw e;
+        settings = { ...settings, preview: true };
+        return imagePixels(input.url, true);
+      });
       if (id !== generation.current) return;
       const job = workerJob<TraceResult>(
         {
+          detect,
           kind: sil ? "silhouette" : "trace",
           pixels: image.data.buffer,
           width: image.width,
@@ -335,6 +347,7 @@ export default function App() {
       if (id !== generation.current) return;
       if (sil) setSilhouette(r.doc);
       else {
+        if (detect) setTraceSettings(r.chosen);
         setReduced(
           r.doc.width !== input.width || r.doc.height !== input.height,
         );
@@ -363,7 +376,9 @@ export default function App() {
       }
     }
   }
+  const loadId = useRef(0);
   async function load(file: File) {
+    const ticket = ++loadId.current;
     try {
       setError("");
       const vector =
@@ -371,6 +386,10 @@ export default function App() {
           ? await (await import("./svg-import")).importVector(file)
           : null;
       const next = vector?.source ?? (await importRaster(file));
+      if (ticket !== loadId.current) {
+        URL.revokeObjectURL(next.url);
+        return;
+      }
       clearExtras();
       setLeft(false);
       setRight(false);
@@ -400,11 +419,15 @@ export default function App() {
       setDoc(vector?.doc ?? null);
       setSilhouette(null);
       setCutResult(null);
-      setDirty(!vector);
+      setDirty(false);
+      setEngine("");
+      setProfile("auto");
+      setTraceSettings(defaultTrace);
       setZoom(1);
       setPan({ x: 0, y: 0 });
       setModule("vector");
       setTraceBusy(false);
+      if (!vector) void convert(next, defaultTrace, false, next.url, true);
       setNotice(
         vector
           ? t(
@@ -417,10 +440,11 @@ export default function App() {
             ),
       );
     } catch (e) {
-      setError(msg((e as Error).message));
+      if (ticket === loadId.current) setError(msg((e as Error).message));
     }
   }
   function loadDemo() {
+    loadId.current++;
     clearExtras();
     setView("result");
     setOutline(false);
@@ -588,6 +612,7 @@ export default function App() {
   }, [layoutSource, cut, module, designCount]);
   function switchModule(next: Module) {
     if (next === module) return;
+    if (module === "vector" && traceBusy && next === "dtf") cancel();
     savedLayouts.current[module] = cut;
     setLeft(false);
     setRight(false);
@@ -769,8 +794,10 @@ export default function App() {
       </>
     );
   }
-  async function exportFile() {
+  async function exportFile(quick = false) {
     if (!canExport || !source) return;
+    const scope = quick ? "all" : exportScope,
+      fileType = quick ? "svg" : format;
     setExportBusy(true);
     setError("");
     try {
@@ -778,10 +805,10 @@ export default function App() {
         module === "vector"
           ? physicalDoc(visibleDoc!, cut.width)
           : cutResult!.doc;
-      if (exportScope !== "all")
+      if (scope !== "all")
         target = {
           ...target,
-          paths: target.paths.filter((p) => p.color === exportScope || p.role),
+          paths: target.paths.filter((p) => p.color === scope || p.role),
         };
       if (module !== "dtf" && !target.paths.some((p) => !p.role))
         throw new Error("empty");
@@ -793,17 +820,17 @@ export default function App() {
           .slice(0, 70) || "design") +
         (module === "vector" ? "-vector" : hasRaster ? "-print" : "-cut") +
         (mirroredOutput ? "-MIRRORED" : "") +
-        (exportScope !== "all" ? "-" + exportScope.slice(1) : "");
+        (scope !== "all" ? "-" + scope.slice(1) : "");
       const mirror = mirroredOutput;
       let data: string | Uint8Array;
       let mime: string;
-      if (format === "svg") {
+      if (fileType === "svg") {
         data = svgDocument(target, false, mirror);
         mime = "image/svg+xml";
-      } else if (format === "dxf") {
+      } else if (fileType === "dxf") {
         data = dxfDocument(target, cut.tolerance);
         mime = "application/dxf";
-      } else if (format === "pdf") {
+      } else if (fileType === "pdf") {
         data = hasRaster
           ? await printPdf(
               await printPng(
@@ -818,7 +845,7 @@ export default function App() {
             )
           : await pdfDocument(target);
         mime = "application/pdf";
-      } else if (format === "png") {
+      } else if (fileType === "png") {
         data = hasRaster
           ? await printPng(
               urls,
@@ -850,7 +877,7 @@ export default function App() {
       }
       download(
         typeof data === "string" ? data : new Uint8Array(data).buffer,
-        basename + "." + format,
+        basename + "." + fileType,
         mime,
       );
       setNotice(t("Archivo exportado.", "File exported."));
@@ -1031,8 +1058,8 @@ export default function App() {
             </button>
             <p>
               {t(
-                "PNG, JPG, WebP, BMP y SVG simple",
-                "PNG, JPG, WebP, BMP and simple SVG",
+                "Importa o pega una imagen. Se vectoriza sola.",
+                "Import or paste an image to trace it automatically.",
               )}
             </p>
             <div className="file-preview">
@@ -1062,6 +1089,11 @@ export default function App() {
               value={profile}
               onChange={(e) => {
                 setProfile(e.target.value);
+                if (e.target.value === "auto" && source) {
+                  setDirty(false);
+                  void convert(source, defaultTrace, false, source.url, true);
+                  return;
+                }
                 updateTrace({ ...defaultTrace, ...profiles[e.target.value] });
               }}
             >
@@ -1072,16 +1104,39 @@ export default function App() {
               ))}
             </select>
             <p className="muted">
-              {traceSettings.engine === "ink"
+              {profile === "auto" && engine === "Ink" && !dirty
                 ? t(
-                    "Negro sobre blanco o transparencia. Ajusta el umbral para engrosar o adelgazar el trazo.",
-                    "Black on white or transparency. Adjust threshold to change stroke weight.",
+                    "Una tinta detectada. El blanco queda transparente.",
+                    "Single ink detected. White becomes transparent.",
                   )
-                : t(
-                    "Un punto de partida. Cada ajuste es editable.",
-                    "A starting point. Every setting is editable.",
-                  )}
+                : traceSettings.engine === "ink"
+                  ? t(
+                      "Negro sobre blanco o transparencia. Ajusta el umbral para engrosar o adelgazar el trazo.",
+                      "Black on white or transparency. Adjust threshold to change stroke weight.",
+                    )
+                  : t(
+                      "Un punto de partida. Cada ajuste es editable.",
+                      "A starting point. Every setting is editable.",
+                    )}
             </p>
+            {profile === "auto" && engine === "Ink" && !dirty && source && (
+              <button
+                className="full-button"
+                disabled={traceBusy}
+                onClick={() => {
+                  const settings = {
+                    ...defaultTrace,
+                    engine: "vtracer" as const,
+                    preview: reduced,
+                  };
+                  setProfile("logo");
+                  setTraceSettings(settings);
+                  void convert(source, settings);
+                }}
+              >
+                {t("Conservar blanco y colores", "Keep white and colors")}
+              </button>
+            )}
           </section>
           <section className="layers-section">
             <h2>
@@ -1509,6 +1564,32 @@ export default function App() {
               </div>
             )}
             <div className="zoom-bar">
+              {module === "vector" &&
+                !traceBusy &&
+                !source?.url.startsWith("blob:") && (
+                  <button
+                    className="quick-svg"
+                    onClick={() => fileRef.current?.click()}
+                  >
+                    <Upload size={14} />
+                    {t("Elegir imagen", "Choose image")}
+                  </button>
+                )}
+              {module === "vector" &&
+                canExport &&
+                !dirty &&
+                !traceBusy &&
+                !reduced &&
+                source?.url.startsWith("blob:") && (
+                  <button
+                    className="quick-svg"
+                    disabled={exportBusy}
+                    onClick={() => void exportFile(true)}
+                    aria-label={t("Descargar SVG", "Download SVG")}
+                  >
+                    <Download size={14} /> SVG
+                  </button>
+                )}
               <button
                 onClick={() => setZoom((z) => Math.max(0.15, z - 0.25))}
                 aria-label={t("Alejar", "Zoom out")}
@@ -1583,7 +1664,10 @@ export default function App() {
               onClick={() => {
                 if (module === "vector") {
                   setTraceSettings(defaultTrace);
-                  setDirty(true);
+                  setProfile("auto");
+                  setDirty(false);
+                  if (source)
+                    void convert(source, defaultTrace, false, source.url, true);
                 } else
                   setCut({
                     ...defaultCut,
@@ -1617,9 +1701,7 @@ export default function App() {
                       })
                     }
                   >
-                    <option value="auto">
-                      {t("Auto · VTracer", "Auto · VTracer")}
-                    </option>
+                    <option value="auto">{t("Automático", "Automatic")}</option>
                     <option value="vtracer">VTracer · WASM</option>
                     <option value="ink">
                       {t("Una tinta · subpíxel", "Single ink · subpixel")}
@@ -1762,8 +1844,8 @@ export default function App() {
                 />
                 <Toggle
                   label={t(
-                    "Actualizar automáticamente",
-                    "Update automatically",
+                    "Aplicar cambios al ajustar",
+                    "Apply edits automatically",
                   )}
                   value={auto}
                   onChange={setAuto}
@@ -2581,8 +2663,8 @@ export default function App() {
             </div>
             <p>
               {t(
-                "Importa una imagen, elige un perfil y vectoriza. Después prepara el corte con medidas reales, espejo y capas.",
-                "Import an image, choose a preset and trace it. Then prepare the cut with real dimensions, mirroring and layers.",
+                "Elige una imagen y espera el trazado automático. Pulsa SVG junto al zoom para descargar o abre Cut Studio para preparar el corte.",
+                "Choose an image and wait for automatic tracing. Tap SVG by the zoom controls to download or open Cut Studio to prepare a cut.",
               )}
             </p>
             <p>

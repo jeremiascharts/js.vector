@@ -1,3 +1,4 @@
+import { automatic } from "./automatic";
 import { vectorize } from "./engine";
 import { prepareCut } from "./geometry";
 self.onmessage = async ({ data }) => {
@@ -23,10 +24,25 @@ self.onmessage = async ({ data }) => {
             image.data[i + 3] >= 128 ? 0 : 255;
         image.data[i + 3] = 255;
       }
-    const result = await vectorize(image, data.settings, (stage) =>
-      self.postMessage({ id, stage }),
-    );
-    self.postMessage({ id, result });
+    const chosen = data.detect
+      ? { ...automatic(image), preview: data.settings.preview }
+      : data.settings;
+    const run = (settings: typeof chosen) =>
+      vectorize(image, settings, (stage) => self.postMessage({ id, stage }));
+    let result;
+    try {
+      result = await run(chosen);
+    } catch (error) {
+      if (!data.detect || chosen.engine !== "ink") throw error;
+      result = await run(data.settings);
+    }
+    self.postMessage({
+      id,
+      result: {
+        ...result,
+        chosen: result.engine === "Ink" ? chosen : data.settings,
+      },
+    });
   } catch (error) {
     self.postMessage({
       id,

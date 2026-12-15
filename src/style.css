@@ -1643,3 +1643,10 @@ summary {
     width: min(87cqw, 71cqh * var(--ratio));
   }
 }
+.zoom-bar button.quick-svg {
+  width: auto;
+  padding: 0 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}

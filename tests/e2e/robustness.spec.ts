@@ -33,20 +33,18 @@ test("paste and drag-and-drop use validated local raster files", async ({
             Object.defineProperty(event, "clipboardData", { value: transfer });
           document.dispatchEvent(event);
         } else
-          document
-            .querySelector(".app")!
-            .dispatchEvent(
-              new DragEvent("drop", {
-                dataTransfer: transfer,
-                bubbles: true,
-                cancelable: true,
-              }),
-            );
+          document.querySelector(".app")!.dispatchEvent(
+            new DragEvent("drop", {
+              dataTransfer: transfer,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
       },
       { bytes, type },
     );
     await expect(
-      page.getByText("Image imported. Ready to trace."),
+      page.getByRole("button", { name: "Download SVG", exact: true }),
     ).toBeVisible();
     await expect(page.locator(".file-preview strong")).toHaveText(
       type + ".png",
@@ -69,13 +67,11 @@ test("JPEG, WebP and BMP decoding", async ({ page }) => {
   });
   for (const { type, url } of images) {
     const bytes = Buffer.from(url.split(",")[1], "base64");
-    await page
-      .locator("input[type=file]")
-      .setInputFiles({
-        name: type.split("/")[1],
-        mimeType: type,
-        buffer: bytes,
-      });
+    await page.locator("input[type=file]").setInputFiles({
+      name: type.split("/")[1],
+      mimeType: type,
+      buffer: bytes,
+    });
     await expect(page.locator(".file-preview strong")).toHaveText(
       type.split("/")[1],
     );
@@ -102,15 +98,12 @@ test("heavy work can be cancelled while controls remain responsive", async ({
     info.project.name.includes("mobile"),
     "Desktop stress size; mobile uses same worker cancellation implementation",
   );
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "noise.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(png(fixture("noise", 2000))),
-    });
-  await expect(page.getByText("Image imported. Ready to trace.")).toBeVisible();
-  await page.getByRole("button", { name: "Trace image", exact: true }).click();
+  await page.locator("input[type=file]").setInputFiles({
+    name: "noise.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png(fixture("noise", 2000))),
+  });
+  await expect(page.locator(".processing button")).toBeVisible();
   await page.getByRole("button", { name: "Toggle theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.locator(".processing button").press("Enter");

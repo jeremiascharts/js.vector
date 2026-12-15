@@ -19,7 +19,9 @@ async function imported(
     mimeType: "image/png",
     buffer: Buffer.from(png(fixture(name))),
   });
-  await expect(page.getByText("Image imported. Ready to trace.")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Download SVG", exact: true }),
+  ).toBeVisible();
 }
 async function trace(page: Page) {
   await panel(page);
@@ -61,7 +63,6 @@ test("real tracing, private import, transparent holes and exports", async ({
       external.push(r.url());
   });
   await imported(page, "letter");
-  await trace(page);
   const svg = await downloadAs(page, "svg");
   expect(svg.bytes.toString()).toContain("<path");
   expect(svg.bytes.toString()).not.toContain("<image");
@@ -95,7 +96,8 @@ test("color tracing, cut, dimensions, mirror, layers and ZIP", async ({
   page,
 }, testInfo) => {
   await imported(page);
-  await trace(page);
+  const autoSVG = (await downloadAs(page, "svg")).bytes.toString();
+  expect(new Set(autoSVG.match(/fill="#[a-f0-9]+"/g)).size).toBeGreaterThan(1);
   await page.getByRole("button", { name: "Cut Studio", exact: true }).click();
   await panel(page);
   await expect(
@@ -238,7 +240,6 @@ test("offline reload retains local tracing and exports", async ({
     page.getByText("Vectorization complete", { exact: true }),
   ).toBeVisible();
   await imported(page, "asymmetric");
-  await trace(page);
   expect((await downloadAs(page, "svg")).bytes.toString()).toContain("<path");
   await context.setOffline(false);
 });
@@ -361,21 +362,17 @@ test("single ink removes gray fringes from a blurred logo and keeps its hole", a
     }
     return c.toDataURL().split(",")[1];
   });
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "soft.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(png, "base64"),
-    });
-  await expect(page.getByText("Image imported. Ready to trace.")).toBeVisible();
-  const layers = page.getByRole("button", { name: "Open layers", exact: true });
-  if (await layers.isVisible()) await layers.click();
-  await page.getByLabel("Preset", { exact: true }).selectOption("ink");
-  const close = page.getByRole("button", { name: "Close layers", exact: true });
-  if (await close.isVisible()) await close.click();
-  await trace(page);
-  const svg = (await downloadAs(page, "svg")).bytes.toString();
+  await page.locator("input[type=file]").setInputFiles({
+    name: "soft.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
+  await expect(
+    page.getByRole("button", { name: "Download SVG", exact: true }),
+  ).toBeVisible();
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download SVG", exact: true }).click();
+  const svg = (await readFile((await (await pending).path())!)).toString();
   expect(svg.match(/<path /g)).toHaveLength(1);
   expect(svg).toContain('fill="#000000"');
   expect(svg.match(/C/g)!.length).toBeLessThan(40);
