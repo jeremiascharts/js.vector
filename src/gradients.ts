@@ -148,8 +148,11 @@ function fit(
       }
     }
     if (error > n * 9 || bad > n * 0.03) return;
-    if (colors.every((p) => p.every((v, c) => Math.abs(v - rgb[c]) <= 5)))
-      return { rgb, sample: () => rgb };
+    // Sparse antialiased edges can bias one end of an otherwise solid
+    // fill. Require the fitted ramp to explain a visible change in color.
+    const solid = colors[Math.floor(colors.length / 2)];
+    if (colors.every((p) => p.every((v, c) => Math.abs(v - solid[c]) <= 8)))
+      return { rgb: solid, sample: () => solid };
     const coords = radial ? [cx, cy, hi] : [dx * lo, dy * lo, dx * hi, dy * hi];
     return {
       rgb,

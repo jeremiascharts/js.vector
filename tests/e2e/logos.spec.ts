@@ -53,6 +53,10 @@ test("compare automatic logo exports with decoded inputs", async ({
           : "<linearGradient",
       );
     }
+    if (name === "mixto") {
+      expect(svg.match(/<(?:linear|radial)Gradient /g)).toHaveLength(1);
+      expect(svg).toContain('fill="#112542"');
+    }
     const expected = (
       { arcoiris: 19, facetas: 21, pasteles: 10, corona: 31 } as Partial<
         Record<typeof name, number>
@@ -122,13 +126,11 @@ test("compare automatic logo exports with decoded inputs", async ({
     for (const name of ["suave", "mixto", "radial"] as const) {
       const png = await page.evaluate(makeLogo, { name, width });
       const filename = name + width + ".png";
-      await page
-        .locator("input[type=file]")
-        .setInputFiles({
-          name: filename,
-          mimeType: "image/png",
-          buffer: Buffer.from(png.split(",")[1], "base64"),
-        });
+      await page.locator("input[type=file]").setInputFiles({
+        name: filename,
+        mimeType: "image/png",
+        buffer: Buffer.from(png.split(",")[1], "base64"),
+      });
       await expect(page.locator(".file-preview strong")).toHaveText(filename);
       await expect(
         page.locator(name === "radial" ? "radialGradient" : "linearGradient"),
